@@ -4060,131 +4060,7 @@ export default function AdminDashboard({
                   </div>
                 </div>
 
-                {/* FILTROS DE CONSULTA (TERCERO) */}
-                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-                  <div className="space-y-3 bg-[#FFFDF6]/45 p-4 rounded-xl border border-[#E2E8F0]/60">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-1">
-                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Filter className="w-3.5 h-3.5 text-[#4B9CD3]" />
-                        Filtros de Reporte por Fecha, Vendedor o Ítems
-                      </h4>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const todayStr = getLocalDateString();
-                            setSalesStartDate(todayStr);
-                            setSalesEndDate(todayStr);
-                          }}
-                          className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${salesStartDate === getLocalDateString() && salesEndDate === getLocalDateString() ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                        >
-                          Hoy (Predeterminado)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesStartDate(getBogotaDateDaysAgo(7));
-                            setSalesEndDate(getLocalDateString());
-                          }}
-                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
-                        >
-                          Últimos 7 Días
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesStartDate(getBogotaFirstDayOfMonth());
-                            setSalesEndDate(getLocalDateString());
-                          }}
-                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
-                        >
-                          Este Mes
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Inicio</label>
-                        <input
-                          type="date"
-                          value={salesStartDate}
-                          onChange={(e) => setSalesStartDate(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Término</label>
-                        <input
-                          type="date"
-                          value={salesEndDate}
-                          onChange={(e) => setSalesEndDate(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filtrar Vendedor</label>
-                        <select
-                          value={salesSeller}
-                          onChange={(e) => setSalesSeller(e.target.value)}
-                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        >
-                          <option value="">-- Todos los Staffs --</option>
-                          {usuarios.map(u => (
-                            <option key={u.id} value={u.id}>{u.nombre} ({u.rol === 'admin' ? 'Admin' : 'Staff'})</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Medio Pago</label>
-                        <select
-                          value={salesPaymentMethod}
-                          onChange={(e) => setSalesPaymentMethod(e.target.value)}
-                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white capitalize"
-                        >
-                          <option value="">-- Todos --</option>
-                          <option value="efectivo">Efectivo</option>
-                          <option value="tarjeta">Tarjeta (Datáfono)</option>
-                          <option value="transferencia">Transferencia</option>
-                          <option value="rappi">Rappi</option>
-                          <option value="tarjeta_regalo">Tarjeta Regalo (Bono)</option>
-                          <option value="mixto">Pago Mixto / Dividido</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <div className="flex-1">
-                        <input
-                          type="text"
-                          placeholder="Buscar por vendedor, nombre de producto, o código..."
-                          value={salesSearch}
-                          onChange={(e) => setSalesSearch(e.target.value)}
-                          className="w-full text-xs px-3 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const todayStr = getLocalDateString();
-                          setSalesStartDate(todayStr);
-                          setSalesEndDate(todayStr);
-                          setSalesSeller('');
-                          setSalesSearch('');
-                          setSalesPaymentMethod('');
-                        }}
-                        className="border border-[#E2E8F0] text-slate-600 px-3 text-xs font-bold rounded-lg hover:bg-slate-50 bg-white transition-colors"
-                      >
-                        Limpiar
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-{/* TABLA / LOG DE TRANSACCIONES AUDITABLES */}
+                {/* TABLA / LOG DE TRANSACCIONES AUDITABLES (TERCERO) */}
                 <div className="w-full border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
                   <div className="p-3 bg-[#FFFDF6] border-b border-slate-200 flex justify-between items-center">
                     <h4 className="font-extrabold text-xs text-[#2C3E50] uppercase tracking-wider">
@@ -4336,6 +4212,130 @@ export default function AdminDashboard({
                         )}
                       </tbody>
                     </table>
+                  </div>
+                </div>
+
+                {/* FILTROS DE CONSULTA (CUARTO) */}
+                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+                  <div className="space-y-3 bg-[#FFFDF6]/45 p-4 rounded-xl border border-[#E2E8F0]/60">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-1">
+                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <Filter className="w-3.5 h-3.5 text-[#4B9CD3]" />
+                        Filtros de Reporte por Fecha, Vendedor o Ítems
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const todayStr = getLocalDateString();
+                            setSalesStartDate(todayStr);
+                            setSalesEndDate(todayStr);
+                          }}
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${salesStartDate === getLocalDateString() && salesEndDate === getLocalDateString() ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        >
+                          Hoy (Predeterminado)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSalesStartDate(getBogotaDateDaysAgo(7));
+                            setSalesEndDate(getLocalDateString());
+                          }}
+                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
+                        >
+                          Últimos 7 Días
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSalesStartDate(getBogotaFirstDayOfMonth());
+                            setSalesEndDate(getLocalDateString());
+                          }}
+                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
+                        >
+                          Este Mes
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Inicio</label>
+                        <input
+                          type="date"
+                          value={salesStartDate}
+                          onChange={(e) => setSalesStartDate(e.target.value)}
+                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Término</label>
+                        <input
+                          type="date"
+                          value={salesEndDate}
+                          onChange={(e) => setSalesEndDate(e.target.value)}
+                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filtrar Vendedor</label>
+                        <select
+                          value={salesSeller}
+                          onChange={(e) => setSalesSeller(e.target.value)}
+                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        >
+                          <option value="">-- Todos los Staffs --</option>
+                          {usuarios.map(u => (
+                            <option key={u.id} value={u.id}>{u.nombre} ({u.rol === 'admin' ? 'Admin' : 'Staff'})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Medio Pago</label>
+                        <select
+                          value={salesPaymentMethod}
+                          onChange={(e) => setSalesPaymentMethod(e.target.value)}
+                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white capitalize"
+                        >
+                          <option value="">-- Todos --</option>
+                          <option value="efectivo">Efectivo</option>
+                          <option value="tarjeta">Tarjeta (Datáfono)</option>
+                          <option value="transferencia">Transferencia</option>
+                          <option value="rappi">Rappi</option>
+                          <option value="tarjeta_regalo">Tarjeta Regalo (Bono)</option>
+                          <option value="mixto">Pago Mixto / Dividido</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <input
+                          type="text"
+                          placeholder="Buscar por vendedor, nombre de producto, o código..."
+                          value={salesSearch}
+                          onChange={(e) => setSalesSearch(e.target.value)}
+                          className="w-full text-xs px-3 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const todayStr = getLocalDateString();
+                          setSalesStartDate(todayStr);
+                          setSalesEndDate(todayStr);
+                          setSalesSeller('');
+                          setSalesSearch('');
+                          setSalesPaymentMethod('');
+                        }}
+                        className="border border-[#E2E8F0] text-slate-600 px-3 text-xs font-bold rounded-lg hover:bg-slate-50 bg-white transition-colors"
+                      >
+                        Limpiar
+                      </button>
+                    </div>
                   </div>
                 </div>
 

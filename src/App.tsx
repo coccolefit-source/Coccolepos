@@ -39,6 +39,17 @@ import { PushToastContainer } from './components/PushToastContainer';
 import { PoweredByBadge } from './components/PoweredByBadge';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { ThemeControls } from './components/ThemeControls';
+import {
+  ColorThemeId,
+  DarkModePreference,
+  applyThemeToDocument,
+  getSavedColorTheme,
+  getSavedDarkModePreference,
+  resolveEffectiveDarkMode,
+  saveColorTheme,
+  saveDarkModePreference
+} from './utils/theme';
 
 // Módulos pesados cargados bajo demanda (Code Splitting con precarga para Admin)
 const loadAdminDashboard = () => import('./components/AdminDashboard');
@@ -160,6 +171,79 @@ export default function App() {
   const [deviceOverride, setDeviceOverride] = useState<DeviceView | null>(null);
   const deviceView = deviceOverride || detectedDevice;
   const handleSetDeviceView = (view: DeviceView) => setDeviceOverride(view);
+
+  // Tema de color (Magenta, Morado, Fucsia, Lila, Azul) y Modo Oscuro Automático
+  const [colorTheme, setColorTheme] = useState<ColorThemeId>(() => getSavedColorTheme());
+  const [darkModePreference, setDarkModePreference] = useState<DarkModePreference>(() =>
+    getSavedDarkModePreference()
+  );
+  const [effectiveDark, setEffectiveDark] = useState<boolean>(() =>
+    resolveEffectiveDarkMode(getSavedDarkModePreference())
+  );
+
+  useEffect(() => {
+    const syncTheme = () => {
+      const nextDark = resolveEffectiveDarkMode(darkModePreference);
+      setEffectiveDark(nextDark);
+      applyThemeToDocument(colorTheme, nextDark);
+    };
+
+    syncTheme();
+
+    if (typeof window === 'undefined') return;
+
+    const mediaQuery =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+
+    const handleMediaChange = () => {
+      if (darkModePreference === 'auto') {
+        syncTheme();
+      }
+    };
+
+    if (mediaQuery) {
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', handleMediaChange);
+      } else if (typeof mediaQuery.addListener === 'function') {
+        mediaQuery.addListener(handleMediaChange);
+      }
+    }
+
+    const handleVisibilityChange = () => {
+      if (!document.hidden && darkModePreference === 'auto') {
+        syncTheme();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    // En modo automático, reevaluar cada minuto para cambiar al anochecer (6 PM) o amanecer (6 AM)
+    const intervalId =
+      darkModePreference === 'auto' ? window.setInterval(syncTheme, 60_000) : null;
+
+    return () => {
+      if (mediaQuery) {
+        if (typeof mediaQuery.removeEventListener === 'function') {
+          mediaQuery.removeEventListener('change', handleMediaChange);
+        } else if (typeof mediaQuery.removeListener === 'function') {
+          mediaQuery.removeListener(handleMediaChange);
+        }
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (intervalId !== null) window.clearInterval(intervalId);
+    };
+  }, [colorTheme, darkModePreference]);
+
+  const handleSelectColorTheme = (nextTheme: ColorThemeId) => {
+    setColorTheme(nextTheme);
+    saveColorTheme(nextTheme);
+  };
+
+  const handleChangeDarkModePreference = (nextPref: DarkModePreference) => {
+    setDarkModePreference(nextPref);
+    saveDarkModePreference(nextPref);
+  };
  
   const [state, setState] = useState(() => {
     let initialCatalogo: Producto[] = DEFAULT_PRODUCTOS_CATALOGO;
@@ -1127,7 +1211,14 @@ export default function App() {
   if (!activeUserRole) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-3 sm:p-6 antialiased relative">
-        <div className="fixed top-3 right-3 z-40">
+        <div className="fixed top-3 right-3 z-40 flex items-center gap-1.5">
+          <ThemeControls
+            colorTheme={colorTheme}
+            onSelectColorTheme={handleSelectColorTheme}
+            darkModePreference={darkModePreference}
+            effectiveDark={effectiveDark}
+            onChangeDarkModePreference={handleChangeDarkModePreference}
+          />
           <PWAInstallButton />
         </div>
         <div className="w-full max-w-md mx-auto flex flex-col items-center">
@@ -2664,9 +2755,16 @@ export default function App() {
                 <span className="text-[10px] font-bold text-[#4B9CD3] uppercase tracking-wider">{currentUser.rol === 'admin' ? 'Administrador' : 'Staff'}</span>
               </div>
 
-              {/* Grupo derecho: Instalar PWA, campanita, recargar y Cerrar Sesión */}
-              <div className="flex items-center gap-1.5 shrink-0">
+              {/* Grupo derecho: Instalar PWA, tema/modo dark, campanita, recargar y Cerrar Sesión */}
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <PWAInstallButton />
+                <ThemeControls
+                  colorTheme={colorTheme}
+                  onSelectColorTheme={handleSelectColorTheme}
+                  darkModePreference={darkModePreference}
+                  effectiveDark={effectiveDark}
+                  onChangeDarkModePreference={handleChangeDarkModePreference}
+                />
                 {/* Alarma sonora toggle button (campanita) */}
                 <button
                   type="button"
@@ -2685,11 +2783,11 @@ export default function App() {
                 >
                   {soundEnabled ? (
                     <>
-                      <Bell className="w-4 h-4" />
+                      <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       <span className="w-1.5 h-1.5 rounded-full bg-[#4B9CD3] absolute top-1 right-1" />
                     </>
                   ) : (
-                    <BellOff className="w-4 h-4" />
+                    <BellOff className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   )}
                 </button>
 
@@ -2701,7 +2799,7 @@ export default function App() {
                   title="Actualizar página"
                   aria-label="Actualizar página"
                 >
-                  <RotateCcw className="w-4 h-4" />
+                  <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
 
                 <button
@@ -2721,7 +2819,7 @@ export default function App() {
                       window.location.reload();
                     }
                   }}
-                  className="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-[#2C3E50] border border-[#E2E8F0] hover:bg-slate-50 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-slate-500 hover:text-[#2C3E50] border border-[#E2E8F0] hover:bg-slate-50 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Cerrar Sesión
                 </button>
