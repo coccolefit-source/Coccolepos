@@ -1,11 +1,17 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================================
    SISTEMA DE TEMAS DE COLOR (FONDO BLANCO) + MODO DARK AUTOMÁTICO
+   + DISEÑO APPLE OS (SF PRO TYPOGRAPHY & iOS / macOS BUTTONS)
    ============================================================================ */
 
 :root,
 html[data-theme="azul"] {
+  --apple-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+  --apple-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --apple-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
   --theme-primary: #4B9CD3;
   --theme-primary-hover: #3A82B4;
   --theme-primary-active: #2C6F99;
@@ -13,7 +19,7 @@ html[data-theme="azul"] {
   --theme-soft-60: rgba(235, 245, 251, 0.6);
   --theme-soft-40: rgba(235, 245, 251, 0.4);
   --theme-border: #AED6F1;
-  --theme-ring: rgba(75, 156, 211, 0.45);
+  --theme-ring: rgba(75, 156, 211, 0.36);
   --theme-primary-10: rgba(75, 156, 211, 0.1);
   --theme-primary-20: rgba(75, 156, 211, 0.2);
 }
@@ -26,7 +32,7 @@ html[data-theme="magenta"] {
   --theme-soft-60: rgba(252, 228, 236, 0.65);
   --theme-soft-40: rgba(252, 228, 236, 0.42);
   --theme-border: #F48FB1;
-  --theme-ring: rgba(194, 24, 91, 0.4);
+  --theme-ring: rgba(194, 24, 91, 0.34);
   --theme-primary-10: rgba(194, 24, 91, 0.1);
   --theme-primary-20: rgba(194, 24, 91, 0.2);
 }
@@ -39,7 +45,7 @@ html[data-theme="morado"] {
   --theme-soft-60: rgba(243, 232, 255, 0.65);
   --theme-soft-40: rgba(243, 232, 255, 0.42);
   --theme-border: #C4B5FD;
-  --theme-ring: rgba(124, 58, 237, 0.4);
+  --theme-ring: rgba(124, 58, 237, 0.34);
   --theme-primary-10: rgba(124, 58, 237, 0.1);
   --theme-primary-20: rgba(124, 58, 237, 0.2);
 }
@@ -52,7 +58,7 @@ html[data-theme="fucsia"] {
   --theme-soft-60: rgba(250, 232, 255, 0.65);
   --theme-soft-40: rgba(250, 232, 255, 0.42);
   --theme-border: #F0ABFC;
-  --theme-ring: rgba(217, 70, 239, 0.4);
+  --theme-ring: rgba(217, 70, 239, 0.34);
   --theme-primary-10: rgba(217, 70, 239, 0.1);
   --theme-primary-20: rgba(217, 70, 239, 0.2);
 }
@@ -65,10 +71,196 @@ html[data-theme="lila"] {
   --theme-soft-60: rgba(245, 240, 255, 0.7);
   --theme-soft-40: rgba(245, 240, 255, 0.45);
   --theme-border: #D8C4F5;
-  --theme-ring: rgba(155, 114, 207, 0.42);
+  --theme-ring: rgba(155, 114, 207, 0.36);
   --theme-primary-10: rgba(155, 114, 207, 0.12);
   --theme-primary-20: rgba(155, 114, 207, 0.22);
 }
+
+/* ============================================================================
+   TIPOGRAFÍA ESTILO APPLE OS (SF PRO DISPLAY / SF PRO TEXT)
+   ============================================================================ */
+
+html,
+body,
+.font-sans {
+  font-family: var(--apple-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.011em;
+}
+
+.font-mono {
+  font-family: var(--apple-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--apple-font-display);
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+/* Refinar pesos pesados a la jerarquía óptica de Apple (Semibold 600 / Bold 700) */
+[class~="font-black"] {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+[class~="font-extrabold"] {
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+[class~="font-bold"] {
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+
+/* Números tabulares en tablas, montos y métricas (estilo Apple Wallet / Numbers) */
+table,
+td,
+th,
+input[type="number"],
+input[type="date"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tintas de lectura refinadas Apple (modo claro) */
+html:not(.dark) [class~="text-[#2C3E50]"] {
+  color: #1D1D1F;
+}
+
+html:not(.dark) [class~="text-slate-500"],
+html:not(.dark) [class~="text-gray-500"] {
+  color: #6E6E73;
+}
+
+/* ============================================================================
+   BOTONES Y CONTROLES ESTILO APPLE OS (iOS / macOS HIG)
+   ============================================================================ */
+
+button {
+  font-family: var(--apple-font-sans);
+  letter-spacing: -0.012em;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition:
+    transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1),
+    background-color 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
+    border-color 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
+    color 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
+    box-shadow 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
+    opacity 160ms cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.968);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--theme-ring);
+}
+
+/* Radio suave tipo squircle de Apple en botones */
+button[class~="rounded-lg"] {
+  border-radius: 11px;
+}
+
+button[class~="rounded-md"] {
+  border-radius: 9px;
+}
+
+button[class~="rounded-xl"] {
+  border-radius: 14px;
+}
+
+/* Botones primarios rellenos (acabado Apple con brillo superior sutil y sombra suave) */
+button[class~="bg-[#4B9CD3]"],
+button[class~="bg-emerald-600"],
+button[class~="bg-red-500"],
+button[class~="bg-red-600"],
+button[class~="bg-slate-900"] {
+  font-weight: 600;
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+button[class~="bg-[#4B9CD3]"]:hover:not(:disabled),
+button[class~="bg-emerald-600"]:hover:not(:disabled),
+button[class~="bg-red-500"]:hover:not(:disabled),
+button[class~="bg-red-600"]:hover:not(:disabled) {
+  filter: brightness(1.03);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.32),
+    0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* Botones secundarios y de superficie (estilo botón macOS / iOS Tinted) */
+html:not(.dark) button[class~="bg-white"][class~="border"],
+html:not(.dark) button[class~="border-[#E2E8F0]"] {
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+html:not(.dark) button[class~="bg-white"][class~="border"]:hover:not(:disabled),
+html:not(.dark) button[class~="border-[#E2E8F0]"]:hover:not(:disabled) {
+  background-color: #F5F5F7;
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+html:not(.dark) button[class~="bg-slate-100"] {
+  background-color: rgba(118, 118, 128, 0.12);
+}
+
+html:not(.dark) button[class~="bg-slate-100"]:hover:not(:disabled) {
+  background-color: rgba(118, 118, 128, 0.18);
+}
+
+/* Inputs y selects estilo Apple (bordes limpios y radio 10px) */
+input:not([type="checkbox"]):not([type="radio"]),
+select,
+textarea {
+  font-family: var(--apple-font-sans);
+  letter-spacing: -0.008em;
+  border-radius: 10px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+/* Header translúcido con efecto vidrio Apple (Vibrancy) */
+html:not(.dark) header[class~="sticky"] {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+html.dark header[class~="sticky"] {
+  background-color: rgba(23, 26, 38, 0.82) !important;
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  button:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* ============================================================================
+   APLICACIÓN GLOBAL DE TEMAS DE COLOR (FONDO BLANCO EN MODO CLARO)
+   ============================================================================ */
 
 /* Fondo blanco limpio para todos los temas de color en modo claro */
 html[data-theme="magenta"]:not(.dark) body,
@@ -137,7 +329,7 @@ html[data-theme]:not([data-theme="azul"]) [class~="from-[#4B9CD3]"] {
 }
 
 /* ============================================================================
-   MODO OSCURO (DARK MODE AUTOMÁTICO Y MANUAL)
+   MODO OSCURO (DARK MODE AUTOMÁTICO Y MANUAL ESTILO APPLE DARK)
    ============================================================================ */
 
 html.dark {
@@ -187,7 +379,13 @@ html.dark[data-theme="lila"] {
 html.dark,
 html.dark body {
   background-color: #0F111A !important;
-  color: #F1F5F9 !important;
+  color: #F5F5F7 !important;
+}
+
+/* Botones secundarios en Apple Dark Mode */
+html.dark button[class~="bg-white"][class~="border"],
+html.dark button[class~="border-[#E2E8F0]"] {
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
 }
 
 /* Superficies principales en modo oscuro */
@@ -319,26 +517,26 @@ html.dark [class~="bg-slate-200"] {
   background-color: #2A3044 !important;
 }
 
-/* Tipografía de alto contraste en modo oscuro */
+/* Tipografía de alto contraste en modo oscuro (compensación óptica Apple) */
 html.dark [class~="text-[#2C3E50]"],
 html.dark [class~="text-slate-900"],
 html.dark [class~="text-slate-800"],
 html.dark [class~="hover:text-[#2C3E50]"]:hover,
 html.dark [class~="hover:text-slate-900"]:hover {
-  color: #F1F5F9 !important;
+  color: #F5F5F7 !important;
 }
 html.dark [class~="text-slate-700"] {
-  color: #E2E8F0 !important;
+  color: #E5E5EA !important;
 }
 html.dark [class~="text-slate-600"] {
-  color: #CBD5E1 !important;
+  color: #D1D1D6 !important;
 }
 html.dark [class~="text-slate-500"],
 html.dark [class~="text-gray-500"] {
-  color: #94A3B8 !important;
+  color: #98989D !important;
 }
 html.dark [class~="text-slate-400"] {
-  color: #7E8BA3 !important;
+  color: #8E8E93 !important;
 }
 
 /* Inputs, selects y textareas en modo oscuro */
@@ -346,10 +544,10 @@ html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark select,
 html.dark textarea {
   background-color: #121521 !important;
-  color: #F1F5F9 !important;
+  color: #F5F5F7 !important;
   border-color: #333B52 !important;
 }
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #6B7791 !important;
+  color: #78839B !important;
 }
