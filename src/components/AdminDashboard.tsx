@@ -54,9 +54,6 @@ const FinancierosModule = lazy(() => import('./FinancierosModule'));
 const RankingWeightsConfig = lazy(() =>
   import('./RankingWeightsConfig').then((m) => ({ default: m.RankingWeightsConfig }))
 );
-const BusinessPerformanceChart = lazy(() =>
-  import('./BusinessPerformanceChart').then((m) => ({ default: m.BusinessPerformanceChart }))
-);
 
 const ModuleLoadingFallback = ({ label = 'Cargando módulo...' }: { label?: string }) => (
   <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-8 flex items-center justify-center gap-3 text-xs font-bold text-slate-500">
@@ -131,6 +128,7 @@ import {
   DiaVentaResumen
 } from '../lib/supabaseClient';
 import { getGlobalMetrics, formatMoney } from '../utils/metrics';
+import { MIN_PURCHASE_FOR_STICKER, saleQualifiesForSticker } from '../utils/loyalty';
 import AnalyticsPanel from './AnalyticsPanel';
 import Leaderboard from './Leaderboard';
 import ModalQrFidelizacion from './ModalQrFidelizacion';
@@ -1035,7 +1033,6 @@ export default function AdminDashboard({
   const [whatsAppCopied, setWhatsAppCopied] = useState(false);
 
   const getClienteStickersActivos = (cli: Cliente): number => {
-    const rewardsRedeemed = Number(cli.rewards_redeemed ?? 0);
     const explicitStickers =
       cli.stickers_count !== undefined && cli.stickers_count !== null
         ? Number(cli.stickers_count)
@@ -1046,8 +1043,6 @@ export default function AdminDashboard({
     let raw = explicitStickers;
     if (raw <= 0) {
       raw = Math.max(visitas, comprasCount, 0);
-    } else if (rewardsRedeemed === 0 && raw <= 1 && comprasCount > 1) {
-      raw = Math.max(visitas, comprasCount, raw);
     }
 
     if (raw <= 0) return 0;
@@ -3388,7 +3383,7 @@ export default function AdminDashboard({
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
                 }`}
               >
-                Resumen de Ventas & Catálogo POS
+                Resumen de Ventas
               </button>
               <button
                 type="button"
@@ -3399,7 +3394,7 @@ export default function AdminDashboard({
                     : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
                 }`}
               >
-                Programa de Fidelización
+                Fidelización
               </button>
               <button
                 type="button"
@@ -3729,6 +3724,9 @@ export default function AdminDashboard({
                     <p className="text-xs text-slate-500 mt-0.5">
                       Monitoreo de consumos, frecuencia y métricas de recurrencia de la comunidad COCCOLE FIT.
                     </p>
+                    <p className="text-[11px] font-bold text-[#2E6DA4] mt-1">
+                      Regla de sellos: compras desde {formatMoney(MIN_PURCHASE_FOR_STICKER)} acumulan +1 sello · Las ventas anuladas retiran el sello automáticamente.
+                    </p>
                   </div>
 
                   <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
@@ -3921,262 +3919,270 @@ export default function AdminDashboard({
               <>
               <div className="flex flex-col gap-6 w-full">
                 <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm space-y-5 flex flex-col">
-  {/* FILTROS DE CONSULTA */}
-                <div className="space-y-3 bg-[#FFFDF6]/45 p-4 rounded-xl border border-[#E2E8F0]/60">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-1">
-                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <Filter className="w-3.5 h-3.5 text-[#4B9CD3]" />
-                      Filtros de Reporte por Fecha, Vendedor o Ítems
-                    </h4>
-                    <div className="flex flex-wrap items-center gap-1">
+                  {/* KPIs DE VENTAS (PRIMERO) */}
+                  <div className="space-y-3.5">
+                    {/* TOTAL VENDIDO DESTACADO DE PRIMERO (ANCHO COMPLETO) */}
+                    <div className="bg-[#EBF5FB]/60 border border-[#AED6F1] p-3.5 rounded-lg text-center shadow-xs w-full">
+                      <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Total Vendido</span>
+                      <span className="text-lg font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalFilteredAmount)}</span>
+                    </div>
+
+                    {/* KPI DESGLOSE MEDIOS DE PAGO */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
+                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Efectivo</span>
+                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalEfectivoFiltered)}</span>
+                      </div>
+                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
+                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tarjeta (Datáfono)</span>
+                        <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalTarjetaFiltered)}</span>
+                      </div>
+                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
+                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Transferencia</span>
+                        <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalTransferenciaFiltered)}</span>
+                      </div>
+                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
+                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Rappi</span>
+                        <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalRappiFiltered)}</span>
+                      </div>
+                    </div>
+
+                    {/* KPIs DEL RANGO FILTRADO */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+                      <div className="bg-pink-50/40 border border-pink-200 p-3 rounded-lg text-center shadow-xs">
+                        <span className="block text-[9px] font-extrabold text-pink-700 uppercase tracking-widest">Tarjeta Regalo</span>
+                        <span className="text-base font-black text-pink-700 mt-0.5 block">{formatMoney(totalTarjetaRegaloFiltered)}</span>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
+                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tickets Emitidos</span>
+                        <span className="text-base font-black text-slate-800 mt-0.5 block">{filteredSales.length} trans.</span>
+                      </div>
+
+                      <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
+                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Ticket Promedio</span>
+                        <span className="text-base font-black text-slate-800 mt-0.5 block">{formatMoney(ticketPromedio)}</span>
+                      </div>
+
+                      <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg text-center">
+                        <span className="block text-[9px] font-extrabold text-amber-800 uppercase tracking-widest">Vendedor Estrella</span>
+                        <span className="text-xs font-black text-amber-950 mt-1 block truncate" title={starSellerName}>
+                          {starSellerName}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* PANEL DE TENDENCIAS DE VENTAS (SEGUNDO) */}
+                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-4 mb-4">
+                    <div>
+                      <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-2">
+                        <BarChart3 className="w-5 h-5 text-[#4B9CD3]" />
+                        Panel de Tendencias de Ventas
+                      </h3>
+                      <p className="text-xs text-slate-500">Visualiza el comportamiento de ventas por rango temporal o comparativas mensuales.</p>
+                    </div>
+
+                    <div className="flex bg-[#EBF5FB] p-1 rounded-lg gap-1 border border-[#AED6F1] self-stretch md:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => setChartView('7days')}
+                        className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
+                          chartView === '7days' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Últimos 7 Días
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChartView('15days')}
+                        className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
+                          chartView === '15days' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Últimos 15 Días
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChartView('monthly')}
+                        className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
+                          chartView === 'monthly' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Mes tras Mes
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Renderizado de Gráfico de Barras y Líneas Dinámico en SVG (Permite desplazamiento horizontal en móviles y tabletas) */}
+                  <div className="w-full overflow-x-auto touch-pan-x pb-2 scrollbar-thin">
+                    <div className={`h-64 ${chartData.length <= 4 ? 'min-w-full' : 'min-w-[620px] sm:min-w-full'} bg-slate-50/50 rounded-xl border border-dashed border-slate-200/80 p-4 relative flex flex-col justify-between`}>
+                      <div className="flex-1 flex items-end justify-between gap-2.5 pt-4 px-2">
+                        {chartData.map((d, index) => {
+                          const pct = (d.value / maxVal) * 100;
+                          return (
+                            <div key={index} className="flex-1 flex flex-col items-center group relative h-full justify-end">
+                              {/* Total de venta del día (ARRIBA DE LA BARRA - SIEMPRE VISIBLE) */}
+                              <div className="text-[10px] font-black text-[#2C3E50] mb-1 font-mono tracking-tight text-center whitespace-nowrap bg-white/95 px-1.5 py-0.5 rounded-md border border-slate-200/80 shadow-2xs z-10">
+                                {formatMoney(d.value)}
+                              </div>
+
+                              {/* Columna de la barra */}
+                              <div 
+                                style={{ height: `${Math.max(pct, 4)}%` }}
+                                className="w-full max-w-[48px] bg-gradient-to-t from-[#4B9CD3] to-[#4c8f44] rounded-t-md hover:brightness-110 transition-all duration-300 relative flex items-start justify-center shadow-xs"
+                              />
+
+                              {/* Label de fecha */}
+                              <span className="text-[10px] text-slate-600 font-bold mt-2 truncate max-w-full">
+                                {d.label}
+                              </span>
+                              {chartView === 'monthly' && (
+                                <span className="text-[9px] text-slate-400 font-semibold whitespace-nowrap">
+                                  {d.count} {d.count === 1 ? 'venta' : 'ventas'}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Eje horizontal */}
+                      <div className="w-full h-px bg-slate-200 mt-1"></div>
+
+                      {/* Gridlines indicativos de fondo */}
+                      <div className="absolute left-4 right-4 top-1/4 h-px border-t border-slate-100 pointer-events-none"></div>
+                      <div className="absolute left-4 right-4 top-2/4 h-px border-t border-slate-100 pointer-events-none"></div>
+                      <div className="absolute left-4 right-4 top-3/4 h-px border-t border-slate-100 pointer-events-none"></div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* FILTROS DE CONSULTA (TERCERO) */}
+                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+                  <div className="space-y-3 bg-[#FFFDF6]/45 p-4 rounded-xl border border-[#E2E8F0]/60">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-1">
+                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <Filter className="w-3.5 h-3.5 text-[#4B9CD3]" />
+                        Filtros de Reporte por Fecha, Vendedor o Ítems
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const todayStr = getLocalDateString();
+                            setSalesStartDate(todayStr);
+                            setSalesEndDate(todayStr);
+                          }}
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${salesStartDate === getLocalDateString() && salesEndDate === getLocalDateString() ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        >
+                          Hoy (Predeterminado)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSalesStartDate(getBogotaDateDaysAgo(7));
+                            setSalesEndDate(getLocalDateString());
+                          }}
+                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
+                        >
+                          Últimos 7 Días
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSalesStartDate(getBogotaFirstDayOfMonth());
+                            setSalesEndDate(getLocalDateString());
+                          }}
+                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
+                        >
+                          Este Mes
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Inicio</label>
+                        <input
+                          type="date"
+                          value={salesStartDate}
+                          onChange={(e) => setSalesStartDate(e.target.value)}
+                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Término</label>
+                        <input
+                          type="date"
+                          value={salesEndDate}
+                          onChange={(e) => setSalesEndDate(e.target.value)}
+                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filtrar Vendedor</label>
+                        <select
+                          value={salesSeller}
+                          onChange={(e) => setSalesSeller(e.target.value)}
+                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        >
+                          <option value="">-- Todos los Staffs --</option>
+                          {usuarios.map(u => (
+                            <option key={u.id} value={u.id}>{u.nombre} ({u.rol === 'admin' ? 'Admin' : 'Staff'})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Medio Pago</label>
+                        <select
+                          value={salesPaymentMethod}
+                          onChange={(e) => setSalesPaymentMethod(e.target.value)}
+                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white capitalize"
+                        >
+                          <option value="">-- Todos --</option>
+                          <option value="efectivo">Efectivo</option>
+                          <option value="tarjeta">Tarjeta (Datáfono)</option>
+                          <option value="transferencia">Transferencia</option>
+                          <option value="rappi">Rappi</option>
+                          <option value="tarjeta_regalo">Tarjeta Regalo (Bono)</option>
+                          <option value="mixto">Pago Mixto / Dividido</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <input
+                          type="text"
+                          placeholder="Buscar por vendedor, nombre de producto, o código..."
+                          value={salesSearch}
+                          onChange={(e) => setSalesSearch(e.target.value)}
+                          className="w-full text-xs px-3 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                        />
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
                           const todayStr = getLocalDateString();
                           setSalesStartDate(todayStr);
                           setSalesEndDate(todayStr);
+                          setSalesSeller('');
+                          setSalesSearch('');
+                          setSalesPaymentMethod('');
                         }}
-                        className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${salesStartDate === getLocalDateString() && salesEndDate === getLocalDateString() ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        className="border border-[#E2E8F0] text-slate-600 px-3 text-xs font-bold rounded-lg hover:bg-slate-50 bg-white transition-colors"
                       >
-                        Hoy (Predeterminado)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSalesStartDate(getBogotaDateDaysAgo(7));
-                          setSalesEndDate(getLocalDateString());
-                        }}
-                        className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
-                      >
-                        Últimos 7 Días
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSalesStartDate(getBogotaFirstDayOfMonth());
-                          setSalesEndDate(getLocalDateString());
-                        }}
-                        className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
-                      >
-                        Este Mes
+                        Limpiar
                       </button>
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Inicio</label>
-                      <input
-                        type="date"
-                        value={salesStartDate}
-                        onChange={(e) => setSalesStartDate(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Término</label>
-                      <input
-                        type="date"
-                        value={salesEndDate}
-                        onChange={(e) => setSalesEndDate(e.target.value)}
-                        className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filtrar Vendedor</label>
-                      <select
-                        value={salesSeller}
-                        onChange={(e) => setSalesSeller(e.target.value)}
-                        className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                      >
-                        <option value="">-- Todos los Staffs --</option>
-                        {usuarios.map(u => (
-                          <option key={u.id} value={u.id}>{u.nombre} ({u.rol === 'admin' ? 'Admin' : 'Staff'})</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Medio Pago</label>
-                      <select
-                        value={salesPaymentMethod}
-                        onChange={(e) => setSalesPaymentMethod(e.target.value)}
-                        className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white capitalize"
-                      >
-                        <option value="">-- Todos --</option>
-                        <option value="efectivo">Efectivo</option>
-                        <option value="tarjeta">Tarjeta (Datáfono)</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="rappi">Rappi</option>
-                        <option value="tarjeta_regalo">Tarjeta Regalo (Bono)</option>
-                        <option value="mixto">Pago Mixto / Dividido</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <div className="flex-1">
-                      <input
-                        type="text"
-                        placeholder="Buscar por vendedor, nombre de producto, o código..."
-                        value={salesSearch}
-                        onChange={(e) => setSalesSearch(e.target.value)}
-                        className="w-full text-xs px-3 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const todayStr = getLocalDateString();
-                        setSalesStartDate(todayStr);
-                        setSalesEndDate(todayStr);
-                        setSalesSeller('');
-                        setSalesSearch('');
-                        setSalesPaymentMethod('');
-                      }}
-                      className="border border-[#E2E8F0] text-slate-600 px-3 text-xs font-bold rounded-lg hover:bg-slate-50 bg-white transition-colors"
-                    >
-                      Limpiar
-                    </button>
-                  </div>
                 </div>
-
-                {/* KPI DESGLOSE MEDIOS DE PAGO */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3.5 mb-4">
-                  <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Efectivo</span>
-                    <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalEfectivoFiltered)}</span>
-                  </div>
-                  <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tarjeta (Datáfono)</span>
-                    <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalTarjetaFiltered)}</span>
-                  </div>
-                  <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Transferencia</span>
-                    <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalTransferenciaFiltered)}</span>
-                  </div>
-                  <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Rappi</span>
-                    <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalRappiFiltered)}</span>
-                  </div>
-                  <div className="bg-pink-50/40 border border-pink-200 p-3 rounded-lg text-center shadow-xs col-span-2 sm:col-span-1">
-                    <span className="block text-[9px] font-extrabold text-pink-700 uppercase tracking-widest">Tarjeta Regalo</span>
-                    <span className="text-sm font-black text-pink-700 mt-0.5 block">{formatMoney(totalTarjetaRegaloFiltered)}</span>
-                  </div>
-                </div>
-
-                {/* KPIs DEL RANGO FILTRADO */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                  <div className="bg-[#EBF5FB]/60 border border-[#AED6F1] p-3 rounded-lg text-center">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Total Vendido</span>
-                    <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalFilteredAmount)}</span>
-                  </div>
-
-                  <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tickets Emitidos</span>
-                    <span className="text-base font-black text-slate-800 mt-0.5 block">{filteredSales.length} trans.</span>
-                  </div>
-
-                  <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
-                    <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Ticket Promedio</span>
-                    <span className="text-base font-black text-slate-800 mt-0.5 block">{formatMoney(ticketPromedio)}</span>
-                  </div>
-
-                  <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg text-center">
-                    <span className="block text-[9px] font-extrabold text-amber-800 uppercase tracking-widest">Vendedor Estrella</span>
-                    <span className="text-xs font-black text-amber-950 mt-1 block truncate" title={starSellerName}>
-                      {starSellerName}
-                    </span>
-                  </div>
-                </div>
-</div>
-
-<div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-<div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-4 mb-4">
-                <div>
-                  <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5 text-[#4B9CD3]" />
-                    Panel de Tendencias de Ventas
-                  </h3>
-                  <p className="text-xs text-slate-500">Visualiza el comportamiento de ventas por rango temporal o comparativas mensuales.</p>
-                </div>
-
-                <div className="flex bg-[#EBF5FB] p-1 rounded-lg gap-1 border border-[#AED6F1] self-stretch md:self-auto">
-                  <button
-                    type="button"
-                    onClick={() => setChartView('7days')}
-                    className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
-                      chartView === '7days' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Últimos 7 Días
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartView('15days')}
-                    className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
-                      chartView === '15days' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Últimos 15 Días
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setChartView('monthly')}
-                    className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
-                      chartView === 'monthly' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Mes tras Mes
-                  </button>
-                </div>
-              </div>
-
-              {/* Renderizado de Gráfico de Barras y Líneas Dinámico en SVG (Permite desplazamiento horizontal en móviles y tabletas) */}
-              <div className="w-full overflow-x-auto touch-pan-x pb-2 scrollbar-thin">
-                <div className={`h-64 ${chartData.length <= 4 ? 'min-w-full' : 'min-w-[620px] sm:min-w-full'} bg-slate-50/50 rounded-xl border border-dashed border-slate-200/80 p-4 relative flex flex-col justify-between`}>
-                <div className="flex-1 flex items-end justify-between gap-2.5 pt-4 px-2">
-                  {chartData.map((d, index) => {
-                    const pct = (d.value / maxVal) * 100;
-                    return (
-                                            <div key={index} className="flex-1 flex flex-col items-center group relative h-full justify-end">
-                        {/* Total de venta del día (ARRIBA DE LA BARRA - SIEMPRE VISIBLE) */}
-                        <div className="text-[10px] font-black text-[#2C3E50] mb-1 font-mono tracking-tight text-center whitespace-nowrap bg-white/95 px-1.5 py-0.5 rounded-md border border-slate-200/80 shadow-2xs z-10">
-                          {formatMoney(d.value)}
-                        </div>
-
-                        {/* Columna de la barra */}
-                        <div 
-                          style={{ height: `${Math.max(pct, 4)}%` }}
-                          className="w-full max-w-[48px] bg-gradient-to-t from-[#4B9CD3] to-[#4c8f44] rounded-t-md hover:brightness-110 transition-all duration-300 relative flex items-start justify-center shadow-xs"
-                        />
-
-                        {/* Label de fecha */}
-                        <span className="text-[10px] text-slate-600 font-bold mt-2 truncate max-w-full">
-                          {d.label}
-                        </span>
-                        {chartView === 'monthly' && (
-                          <span className="text-[9px] text-slate-400 font-semibold whitespace-nowrap">
-                            {d.count} {d.count === 1 ? 'venta' : 'ventas'}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Eje horizontal */}
-                <div className="w-full h-px bg-slate-200 mt-1"></div>
-
-                {/* Gridlines indicativos de fondo */}
-                <div className="absolute left-4 right-4 top-1/4 h-px border-t border-slate-100 pointer-events-none"></div>
-                <div className="absolute left-4 right-4 top-2/4 h-px border-t border-slate-100 pointer-events-none"></div>
-                <div className="absolute left-4 right-4 top-3/4 h-px border-t border-slate-100 pointer-events-none"></div>
-              </div>
-            </div>
-            </div>
 
 {/* TABLA / LOG DE TRANSACCIONES AUDITABLES */}
                 <div className="w-full border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
@@ -6173,14 +6179,6 @@ export default function AdminDashboard({
                 setFiltro={setFiltroGeneral}
                 renderMode="progress"
               />
-            </div>
-            {/* Gráfico de rendimiento comercial diario vs objetivo mensual */}
-            <div id="row-business-performance-chart" className="w-full">
-              <ErrorBoundary moduleName="Gráfico de Rendimiento">
-                <Suspense fallback={<ModuleLoadingFallback label="Cargando gráfico de rendimiento..." />}>
-                  <BusinessPerformanceChart ventas={ventasRegistradas} />
-                </Suspense>
-              </ErrorBoundary>
             </div>
 
             {/* Tabla de Posiciones y Ranking */}
@@ -9132,7 +9130,7 @@ export default function AdminDashboard({
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#EBF5FB] text-[#4B9CD3] border border-[#AED6F1] text-[10px] font-bold">
-                      {cli.stickers_count ?? cli.visitas_acumuladas ?? cli.total_compras_count ?? 0} sellos
+                      {getClienteStickersActivos(cli)} sellos
                     </span>
                   </div>
                 </div>
@@ -9288,6 +9286,15 @@ export default function AdminDashboard({
                                 >
                                   {isAnulada ? 'Anulada' : 'Completada'}
                                 </span>
+                                {isAnulada ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">
+                                    Sin sello
+                                  </span>
+                                ) : !saleQualifiesForSticker(v.total, v.fecha, v.estado) ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    Sin sello (&lt; {formatMoney(MIN_PURCHASE_FOR_STICKER)})
+                                  </span>
+                                ) : null}
                               </div>
 
                               <div className="text-right">

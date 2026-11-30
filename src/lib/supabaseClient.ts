@@ -1771,8 +1771,8 @@ export async function upsertCustomerInSupabase(cliente: Cliente): Promise<boolea
         : Number(existingRecord?.rewards_redeemed ?? 0);
 
     const totalVisitsCount = Math.max(
-      Number(cliente.total_compras_count ?? existingRecord?.total_visits ?? finalStickers),
-      1
+      Number(cliente.total_compras_count ?? existingRecord?.total_visits ?? 0),
+      0
     );
 
     const payload: any = {

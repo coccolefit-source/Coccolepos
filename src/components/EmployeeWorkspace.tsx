@@ -38,6 +38,7 @@ import {
 } from '../types';
 
 import { calculateLeaderboard, getGlobalMetrics, formatMoney } from '../utils/metrics';
+import { MIN_PURCHASE_FOR_STICKER, calculateLoyaltyAfterSale } from '../utils/loyalty';
 import { calcularTiempoTarea } from '../lib/taskUtils';
 import { compressImage } from '../utils/imageCompressor';
 import {
@@ -606,6 +607,7 @@ export default function EmployeeWorkspace({
     totalVenta: number;
     metodoPago: string;
     rewardRedeemedNow?: boolean;
+    earnedSticker?: boolean;
   } | null>(null);
 
   const resolveClientStickers = (c: any): number => {
@@ -982,10 +984,11 @@ export default function EmployeeWorkspace({
 
       const prevStickers = Math.max(Number(selectedClient?.stickers_count ?? 1), 1);
       const prevRewards = Number(selectedClient?.rewards_redeemed ?? 0);
-      const shouldResetCycle = prevStickers >= 10;
-      const newStickers = shouldResetCycle ? 1 : prevStickers + 1;
-      const nextRewards = shouldResetCycle ? prevRewards + 1 : prevRewards;
-      const newStickersCycle = newStickers % 10 === 0 ? 10 : newStickers % 10;
+      const loyaltyCalc = calculateLoyaltyAfterSale(prevStickers, prevRewards, totalFactura);
+      const shouldResetCycle = loyaltyCalc.rewardRedeemedNow;
+      const newStickers = loyaltyCalc.nextStickers;
+      const nextRewards = loyaltyCalc.nextRewards;
+      const newStickersCycle = loyaltyCalc.nextStickersCycle;
 
       if (shouldResetCycle && selectedClient?.id) {
         try {
@@ -1018,6 +1021,7 @@ export default function EmployeeWorkspace({
         cliente_stickers_count: newStickers,
         cliente_rewards_redeemed: nextRewards,
         cliente_reward_redeemed_now: shouldResetCycle,
+        cliente_earned_sticker: loyaltyCalc.qualifiesForSticker,
         estado: 'completada',
         monto_tarjeta_regalo: montoADescontar,
         tarjeta_regalo_codigo: giftCardVerifiedData.code,
@@ -1076,7 +1080,8 @@ export default function EmployeeWorkspace({
           newStickersCycle,
           totalVenta: totalFactura,
           metodoPago: metodoPagoFinal,
-          rewardRedeemedNow: shouldResetCycle
+          rewardRedeemedNow: shouldResetCycle,
+          earnedSticker: loyaltyCalc.qualifiesForSticker
         });
       }
 
@@ -1126,10 +1131,11 @@ export default function EmployeeWorkspace({
     } else if (mandatoryPaymentModal.kind === 'pos') {
       const prevStickers = Math.max(Number(selectedClient?.stickers_count ?? 1), 1);
       const prevRewards = Number(selectedClient?.rewards_redeemed ?? 0);
-      const shouldResetCycle = prevStickers >= 10;
-      const newStickers = shouldResetCycle ? 1 : prevStickers + 1;
-      const nextRewards = shouldResetCycle ? prevRewards + 1 : prevRewards;
-      const newStickersCycle = newStickers % 10 === 0 ? 10 : newStickers % 10;
+      const loyaltyCalc = calculateLoyaltyAfterSale(prevStickers, prevRewards, mandatoryPaymentModal.total);
+      const shouldResetCycle = loyaltyCalc.rewardRedeemedNow;
+      const newStickers = loyaltyCalc.nextStickers;
+      const nextRewards = loyaltyCalc.nextRewards;
+      const newStickersCycle = loyaltyCalc.nextStickersCycle;
 
       if (shouldResetCycle && selectedClient?.id) {
         try {
@@ -1168,6 +1174,7 @@ export default function EmployeeWorkspace({
         cliente_stickers_count: newStickers,
         cliente_rewards_redeemed: nextRewards,
         cliente_reward_redeemed_now: shouldResetCycle,
+        cliente_earned_sticker: loyaltyCalc.qualifiesForSticker,
         estado: 'completada'
       };
 
@@ -1181,7 +1188,8 @@ export default function EmployeeWorkspace({
         newStickersCycle,
         totalVenta: mandatoryPaymentModal.total,
         metodoPago: metodo,
-        rewardRedeemedNow: shouldResetCycle
+        rewardRedeemedNow: shouldResetCycle,
+        earnedSticker: loyaltyCalc.qualifiesForSticker
       });
       setCartItems([]);
       setClienteTelefonoInput('');
@@ -1241,10 +1249,11 @@ export default function EmployeeWorkspace({
     } else if (mandatoryPaymentModal.kind === 'pos') {
       const prevStickers = Math.max(Number(selectedClient?.stickers_count ?? 1), 1);
       const prevRewards = Number(selectedClient?.rewards_redeemed ?? 0);
-      const shouldResetCycle = prevStickers >= 10;
-      const newStickers = shouldResetCycle ? 1 : prevStickers + 1;
-      const nextRewards = shouldResetCycle ? prevRewards + 1 : prevRewards;
-      const newStickersCycle = newStickers % 10 === 0 ? 10 : newStickers % 10;
+      const loyaltyCalc = calculateLoyaltyAfterSale(prevStickers, prevRewards, totalFactura);
+      const shouldResetCycle = loyaltyCalc.rewardRedeemedNow;
+      const newStickers = loyaltyCalc.nextStickers;
+      const nextRewards = loyaltyCalc.nextRewards;
+      const newStickersCycle = loyaltyCalc.nextStickersCycle;
 
       if (shouldResetCycle && selectedClient?.id) {
         try {
@@ -1287,6 +1296,7 @@ export default function EmployeeWorkspace({
         cliente_stickers_count: newStickers,
         cliente_rewards_redeemed: nextRewards,
         cliente_reward_redeemed_now: shouldResetCycle,
+        cliente_earned_sticker: loyaltyCalc.qualifiesForSticker,
         estado: 'completada'
       };
 
@@ -1300,7 +1310,8 @@ export default function EmployeeWorkspace({
         newStickersCycle,
         totalVenta: totalFactura,
         metodoPago: metodoPagoFinal,
-        rewardRedeemedNow: shouldResetCycle
+        rewardRedeemedNow: shouldResetCycle,
+        earnedSticker: loyaltyCalc.qualifiesForSticker
       });
       setCartItems([]);
       setClienteTelefonoInput('');
@@ -2735,6 +2746,9 @@ export default function EmployeeWorkspace({
                       {selectedClient && (() => {
                         const sellosActuales = Math.max(Number(selectedClient.stickers_count ?? 1), 1);
                         const sellosActualesCiclo = sellosActuales % 10 === 0 ? 10 : sellosActuales % 10;
+                        const cartTotalActual = cartItems.reduce((sum, item) => sum + (item.producto.precio * item.cantidad), 0);
+                        const calificaSelloActual = cartTotalActual >= MIN_PURCHASE_FOR_STICKER;
+                        const faltanteParaSello = Math.max(0, MIN_PURCHASE_FOR_STICKER - cartTotalActual);
                         const sellosProyectados = sellosActuales >= 10 ? 1 : (sellosActuales + 1) % 10 === 0 ? 10 : (sellosActuales + 1) % 10;
                         return (
                           <div className="mt-2 p-2.5 bg-[#EBF5FB] border border-[#AED6F1] rounded-lg space-y-2 text-xs">
@@ -2786,9 +2800,17 @@ export default function EmployeeWorkspace({
                                   </span>
                                 </button>
                               </div>
+                            ) : cartTotalActual > 0 && !calificaSelloActual ? (
+                              <div className="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-md px-2 py-1 leading-snug">
+                                Regla de sellos: mínimo <strong>{formatMoney(MIN_PURCHASE_FOR_STICKER)}</strong> por compra. Faltan <strong>{formatMoney(faltanteParaSello)}</strong> para sumar +1 sello en esta visita.
+                              </div>
+                            ) : cartTotalActual === 0 ? (
+                              <div className="text-[10px] font-semibold text-slate-600">
+                                Compras desde <strong>{formatMoney(MIN_PURCHASE_FOR_STICKER)}</strong> suman +1 sello automáticamente.
+                              </div>
                             ) : sellosActuales === 1 ? (
                               <div className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-1 flex items-center gap-1">
-                                <span>🎁 Ya cuenta con 1 sello de bienvenida · Con esta 1ra compra subirá a <strong>2/10 sellos</strong>.</span>
+                                <span>🎁 Ya cuenta con 1 sello de bienvenida · Con esta compra ({formatMoney(cartTotalActual)}) subirá a <strong>2/10 sellos</strong>.</span>
                               </div>
                             ) : (
                               <div className="text-[10px] font-semibold text-[#2E6DA4]">
@@ -3725,13 +3747,17 @@ export default function EmployeeWorkspace({
                 <p className="text-xs sm:text-sm font-extrabold text-emerald-800 leading-relaxed">
                   ¡Premio redimido! El nuevo ciclo del cliente inicia con 1 sello activo
                 </p>
+              ) : posSaleSuccessModal.earnedSticker === false ? (
+                <p className="text-xs sm:text-sm font-extrabold text-amber-900 leading-relaxed">
+                  Venta registrada. Compras menores a {formatMoney(MIN_PURCHASE_FOR_STICKER)} no acumulan sello; el cliente mantiene {posSaleSuccessModal.newStickersCycle}/10 sellos.
+                </p>
               ) : (
                 <p className="text-xs sm:text-sm font-extrabold text-[#2C3E50] leading-relaxed">
                   ¡Venta registrada! El cliente sumó 1 sello por su compra y ahora tiene {posSaleSuccessModal.newStickersCycle}/10 sellos acumulados.
                 </p>
               )}
 
-              {posSaleSuccessModal.prevStickers === 1 && !posSaleSuccessModal.rewardRedeemedNow && (
+              {posSaleSuccessModal.prevStickers === 1 && !posSaleSuccessModal.rewardRedeemedNow && posSaleSuccessModal.earnedSticker !== false && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/90 border border-amber-300 text-amber-900 text-[11px] font-bold">
                   <span>🎁 1 sello de bienvenida + 1 por la compra actual = 2/10 sellos</span>
                 </div>

@@ -277,6 +277,7 @@ export interface Venta {
   cliente_stickers_count?: number;
   cliente_rewards_redeemed?: number;
   cliente_reward_redeemed_now?: boolean;
+  cliente_earned_sticker?: boolean;
   estado?: 'Completada' | 'Anulada' | 'Pendiente';
   motivo_anulacion?: string;
   monto_tarjeta_regalo?: number;

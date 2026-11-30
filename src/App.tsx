@@ -40,8 +40,9 @@ import { PoweredByBadge } from './components/PoweredByBadge';
 import ErrorBoundary from './components/ErrorBoundary';
 import { PWAInstallButton } from './components/PWAInstallButton';
 
-// Módulos pesados cargados bajo demanda (Code Splitting)
-const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+// Módulos pesados cargados bajo demanda (Code Splitting con precarga para Admin)
+const loadAdminDashboard = () => import('./components/AdminDashboard');
+const AdminDashboard = lazy(loadAdminDashboard);
 const EmployeeWorkspace = lazy(() => import('./components/EmployeeWorkspace'));
 const RegistroClientePublico = lazy(() => import('./components/RegistroClientePublico'));
 const TarjetaFidelizacionDigital = lazy(() => import('./components/TarjetaFidelizacionDigital'));
@@ -64,7 +65,9 @@ import {
   AlertTriangle,
   DollarSign,
   BarChart3,
-  Wallet
+  Wallet,
+  Bell,
+  BellOff
 } from 'lucide-react';
 
 import { getGlobalMetrics } from './utils/metrics';
@@ -72,6 +75,14 @@ import { useDevice } from './hooks/useDevice';
 import { getColombiaIsoTimestamp, getColombiaTimeString } from './utils/dateColombia';
 import { getInitialsAvatar } from './utils/avatar';
 import { showErrorToast, showWarningToast, confirmDialog } from './utils/feedback';
+import {
+  MIN_PURCHASE_FOR_STICKER,
+  calculateLoyaltyAfterSale,
+  isSaleAnulada,
+  reconcileCustomerStickersFromSales,
+  saleBelongsToCliente,
+  saleQualifiesForSticker
+} from './utils/loyalty';
 
 // Servicios de Supabase
 import {
@@ -206,6 +217,39 @@ export default function App() {
    // Reglas de Venta Sugerida (Cross-selling)
   const [upsellRules, setUpsellRules] = useState<UpsellRule[]>(DEFAULT_UPSELL_RULES);
 
+   // Helper para leer la sesión persistida de forma síncrona (evita mostrar perfil de trabajador mientras cargan los perfiles)
+  const readStoredSession = (): { id: string; rol: 'admin' | 'empleado'; nombre: string } | null => {
+    try {
+      if (typeof window === 'undefined') return null;
+      const sesionStr = localStorage.getItem('coccole_sesion');
+      if (sesionStr) {
+        const parsed = JSON.parse(sesionStr);
+        if (parsed && (parsed.id || parsed.rol)) {
+          const id = String(parsed.id || (parsed.rol === 'admin' ? 'usr-admin' : parsed.nombre || ''));
+          const rol: 'admin' | 'empleado' =
+            parsed.rol === 'admin' || id === 'usr-admin' || id.startsWith('usr-admin-')
+              ? 'admin'
+              : 'empleado';
+          const nombre = String(parsed.nombre || (rol === 'admin' ? 'Administrador' : 'Colaborador'));
+          return { id, rol, nombre };
+        }
+      }
+      const winSes = (window as any).sesionActual;
+      if (winSes && (winSes.id || winSes.rol)) {
+        const id = String(winSes.id || (winSes.rol === 'admin' ? 'usr-admin' : winSes.nombre || ''));
+        const rol: 'admin' | 'empleado' =
+          winSes.rol === 'admin' || id === 'usr-admin' || id.startsWith('usr-admin-')
+            ? 'admin'
+            : 'empleado';
+        const nombre = String(winSes.nombre || (rol === 'admin' ? 'Administrador' : 'Colaborador'));
+        return { id, rol, nombre };
+      }
+    } catch (e) {}
+    return null;
+  };
+
+  const [activeSession, setActiveSession] = useState<{ id: string; rol: 'admin' | 'empleado'; nombre: string } | null>(() => readStoredSession());
+
    // Rol activo (Admin o ID de un Empleado específico) con persistencia robusta
   const [activeUserRole, setActiveUserRole] = useState<string | null>(() => {
     try {
@@ -213,22 +257,19 @@ export default function App() {
         const savedRole = localStorage.getItem('coccole_active_user_role');
         if (savedRole) return savedRole;
 
-        const sesionStr = localStorage.getItem('coccole_sesion');
-        if (sesionStr) {
-          const parsed = JSON.parse(sesionStr);
-          if (parsed?.id) return parsed.id;
-          if (parsed?.rol === 'admin') return 'usr-admin';
-          if (parsed?.rol === 'empleado') return parsed.nombre || 'usr-shelsy';
-        }
-
-        const sesionActual = (window as any).sesionActual;
-        if (sesionActual?.id) return sesionActual.id;
-        if (sesionActual?.rol === 'admin') return 'usr-admin';
-        if (sesionActual?.rol === 'empleado') return sesionActual.nombre || 'usr-shelsy';
+        const stored = readStoredSession();
+        if (stored?.id) return stored.id;
       }
     } catch (e) {}
     return null;
   });
+
+  // Precargar el módulo AdminDashboard en segundo plano para abrirlo al instante
+  useEffect(() => {
+    if (!activeUserRole || activeSession?.rol === 'admin' || activeUserRole === 'usr-admin' || activeUserRole.startsWith('usr-admin-')) {
+      loadAdminDashboard().catch(() => {});
+    }
+  }, [activeUserRole, activeSession?.rol]);
   
    // Filtro de tiempo compartido ('diario', 'semanal', 'mensual')
   const [filtroGeneral, setFiltroGeneral] = useState<'diario' | 'semanal' | 'mensual'>('diario');
@@ -386,13 +427,14 @@ export default function App() {
         let consolidatedClientes = supaCustomers && supaCustomers.length > 0 ? [...supaCustomers] : [...(prev.clientes || [])];
         if (supaSales && supaSales.length > 0) {
           supaSales.forEach(s => {
-            if (s.cliente_telefono && s.estado !== 'Anulada') {
+            if (s.cliente_telefono && !isSaleAnulada(s)) {
               const cleanPhone = s.cliente_telefono.trim();
               const cleanDigits = cleanPhone.replace(/\D/g, '');
               const foundIdx = consolidatedClientes.findIndex(c => 
                 (c.telefono && c.telefono.replace(/\D/g, '') === cleanDigits) || c.telefono === cleanPhone
               );
               if (foundIdx === -1 && s.cliente_nombre) {
+                const initialStickers = saleQualifiesForSticker(s.total, s.fecha, s.estado) ? 2 : 1;
                 const newC: Cliente = {
                   id: s.cliente_id || `cli-${cleanDigits || Date.now()}`,
                   nombre: s.cliente_nombre,
@@ -400,13 +442,23 @@ export default function App() {
                   fecha_registro: s.fecha || getLocalDateString(),
                   total_compras_monto: Number(s.total || 0),
                   total_compras_count: 1,
-                  visitas_acumuladas: 1,
+                  visitas_acumuladas: initialStickers,
+                  stickers_count: initialStickers,
                   ultima_fecha_compra: s.fecha || getLocalDateString()
                 };
                 consolidatedClientes.push(newC);
                 upsertCustomerInSupabase(newC);
               }
             }
+          });
+
+          // Reconciliar sellos de clientes que tengan ventas anuladas con sellos remanentes
+          consolidatedClientes = consolidatedClientes.map(cli => {
+            const { cliente: reconciled, changed } = reconcileCustomerStickersFromSales(cli, supaSales);
+            if (changed) {
+              upsertCustomerInSupabase(reconciled);
+            }
+            return reconciled;
           });
         }
 
@@ -526,13 +578,14 @@ export default function App() {
         let consolidatedClientes = supaCustomers && supaCustomers.length > 0 ? [...supaCustomers] : [];
         if (supaSales && supaSales.length > 0) {
           supaSales.forEach(s => {
-            if (s.cliente_telefono && s.estado !== 'Anulada') {
+            if (s.cliente_telefono && !isSaleAnulada(s)) {
               const cleanPhone = s.cliente_telefono.trim();
               const cleanDigits = cleanPhone.replace(/\D/g, '');
               const foundIdx = consolidatedClientes.findIndex(c => 
                 (c.telefono && c.telefono.replace(/\D/g, '') === cleanDigits) || c.telefono === cleanPhone
               );
               if (foundIdx === -1 && s.cliente_nombre) {
+                const initialStickers = saleQualifiesForSticker(s.total, s.fecha, s.estado) ? 2 : 1;
                 const newC: Cliente = {
                   id: s.cliente_id || `cli-${cleanDigits || Date.now()}`,
                   nombre: s.cliente_nombre,
@@ -540,14 +593,23 @@ export default function App() {
                   fecha_registro: s.fecha || getLocalDateString(),
                   total_compras_monto: Number(s.total || 0),
                   total_compras_count: 1,
-                  visitas_acumuladas: 2,
-                  stickers_count: 2,
+                  visitas_acumuladas: initialStickers,
+                  stickers_count: initialStickers,
                   ultima_fecha_compra: s.fecha || getLocalDateString()
                 };
                 consolidatedClientes.push(newC);
                 upsertCustomerInSupabase(newC);
               }
             }
+          });
+
+          // Reconciliar sellos de clientes que tengan ventas anuladas con sellos remanentes
+          consolidatedClientes = consolidatedClientes.map(cli => {
+            const { cliente: reconciled, changed } = reconcileCustomerStickersFromSales(cli, supaSales);
+            if (changed) {
+              upsertCustomerInSupabase(reconciled);
+            }
+            return reconciled;
           });
         }
 
@@ -807,7 +869,11 @@ export default function App() {
 
   useEffect(() => {
     const activeAlerts = state.alertasPanico?.filter(a => !a.atendida) || [];
-    if (activeAlerts.length > 0 && soundEnabled && activeUserRole === 'usr-admin') {
+    const isAdminSession =
+      activeSession?.rol === 'admin' ||
+      activeUserRole === 'usr-admin' ||
+      Boolean(activeUserRole?.startsWith('usr-admin-'));
+    if (activeAlerts.length > 0 && soundEnabled && isAdminSession) {
        // play immediately
       // playPanicSound();
       const interval = setInterval(() => {
@@ -815,26 +881,44 @@ export default function App() {
       }, 3500);
       return () => clearInterval(interval);
     }
-  }, [state.alertasPanico, soundEnabled, activeUserRole]);
+  }, [state.alertasPanico, soundEnabled, activeUserRole, activeSession?.rol]);
 
 
-   // Sincronizar activeUserRole y coccole_sesion con localStorage de manera persistente
+   // Sincronizar activeUserRole y coccole_sesion con localStorage sin degradar nunca un rol admin mientras cargan perfiles
   useEffect(() => {
     if (activeUserRole) {
       try {
         localStorage.setItem('coccole_active_user_role', activeUserRole);
         const user = state.usuarios.find(u => u.id === activeUserRole);
-        const rol = (user && user.rol === 'admin') || activeUserRole === 'usr-admin' ? 'admin' : 'empleado';
-        const nombre = user?.nombre || (rol === 'admin' ? 'Administrador' : 'Empleado');
-        const sesion = { rol, nombre, id: activeUserRole };
+        const stored = readStoredSession();
+        const preservedRol: 'admin' | 'empleado' =
+          user
+            ? (user.rol === 'admin' ? 'admin' : 'empleado')
+            : (activeSession?.id === activeUserRole && activeSession.rol)
+              ? activeSession.rol
+              : (stored?.id === activeUserRole && stored.rol)
+                ? stored.rol
+                : (activeUserRole === 'usr-admin' || activeUserRole.startsWith('usr-admin-') ? 'admin' : 'empleado');
+        const nombre =
+          user?.nombre ||
+          (activeSession?.id === activeUserRole ? activeSession.nombre : undefined) ||
+          (stored?.id === activeUserRole ? stored.nombre : undefined) ||
+          (preservedRol === 'admin' ? 'Administrador' : 'Colaborador');
+        const sesion = { rol: preservedRol, nombre, id: activeUserRole };
         localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
         (window as any).sesionActual = sesion;
+        setActiveSession(prev =>
+          prev && prev.id === sesion.id && prev.rol === sesion.rol && prev.nombre === sesion.nombre
+            ? prev
+            : sesion
+        );
       } catch (e) {}
     } else {
       try {
         localStorage.removeItem('coccole_active_user_role');
         localStorage.removeItem('coccole_sesion');
         (window as any).sesionActual = { rol: null, nombre: null };
+        setActiveSession(null);
       } catch (e) {}
     }
   }, [activeUserRole, state.usuarios]);
@@ -866,9 +950,14 @@ export default function App() {
       if (e.key === 'coccole_sesion' || e.key === 'coccole_active_user_role') {
         try {
           const savedRole = localStorage.getItem('coccole_active_user_role');
+          const stored = readStoredSession();
+          if (stored) {
+            setActiveSession(stored);
+          }
           if (savedRole && savedRole !== activeUserRole) {
             setActiveUserRole(savedRole);
           } else if (!savedRole && !localStorage.getItem('coccole_sesion') && activeUserRole !== null) {
+            setActiveSession(null);
             setActiveUserRole(null);
           }
         } catch (err) {}
@@ -879,29 +968,6 @@ export default function App() {
     return () => {
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [activeUserRole]);
-
-  useEffect(() => {
-    if (!activeUserRole) return;
-    const user = state.usuarios.find(u => u.id === activeUserRole);
-    const rol = (user && user.rol === 'admin') || activeUserRole === 'usr-admin' ? 'admin' : 'empleado';
-    const nombre = user?.nombre || (window as any).sesionActual?.nombre || (rol === 'admin' ? 'Administrador' : 'Shelsy');
-    
-    (window as any).sesionActual = { rol, nombre };
-
-    const timer = setTimeout(() => {
-      if (rol === 'admin') {
-        const existingAdminPanel = document.getElementById('admin-productividad-panel');
-        if (existingAdminPanel) {
-          // existingAdminPanel.remove();
-        }
-      } else {
-        // inicializarSesionProgresoEmpleadoSeguro(nombre);
-      }
-      // activarSuscripcionTiempoRealSegura();
-    }, 300);
-
-    return () => clearTimeout(timer);
   }, [activeUserRole]);
 
    // Agregar una notificación al feed
@@ -938,17 +1004,43 @@ export default function App() {
   };
 
   const handleLoginSuccess = (userId: string, authenticatedUser?: Usuario) => {
-    if (authenticatedUser) {
-      setState(prev => {
-        const exists = prev.usuarios.some(u => u.id === authenticatedUser.id);
-        return {
-          ...prev,
-          usuarios: exists
-            ? prev.usuarios.map(u => (u.id === authenticatedUser.id ? { ...u, ...authenticatedUser } : u))
-            : [...prev.usuarios, authenticatedUser]
-        };
-      });
-    }
+    const stored = readStoredSession();
+    const resolvedRol: 'admin' | 'empleado' =
+      authenticatedUser?.rol === 'admin' ||
+      stored?.rol === 'admin' ||
+      userId === 'usr-admin' ||
+      userId.startsWith('usr-admin-')
+        ? 'admin'
+        : 'empleado';
+    const resolvedNombre =
+      authenticatedUser?.nombre ||
+      stored?.nombre ||
+      (resolvedRol === 'admin' ? 'Administrador' : 'Colaborador');
+    const resolvedUser: Usuario = authenticatedUser || {
+      id: userId,
+      nombre: resolvedNombre,
+      rol: resolvedRol,
+      email: resolvedRol === 'admin' ? 'admin@coccolefit.com' : '',
+      pin: ''
+    };
+    const nextSession = { id: userId, rol: resolvedRol, nombre: resolvedNombre };
+
+    try {
+      localStorage.setItem('coccole_sesion', JSON.stringify(nextSession));
+      localStorage.setItem('coccole_active_user_role', userId);
+      (window as any).sesionActual = nextSession;
+    } catch (e) {}
+
+    setActiveSession(nextSession);
+    setState(prev => {
+      const exists = prev.usuarios.some(u => u.id === resolvedUser.id);
+      return {
+        ...prev,
+        usuarios: exists
+          ? prev.usuarios.map(u => (u.id === resolvedUser.id ? { ...u, ...resolvedUser } : u))
+          : [...prev.usuarios, resolvedUser]
+      };
+    });
     setActiveUserRole(userId);
   };
 
@@ -1052,24 +1144,30 @@ export default function App() {
     );
   }
 
-   // Obtener usuario activo actual
+   // Obtener usuario activo actual (resuelto síncronamente sin parpadeo al perfil de trabajador)
+  const storedSession = activeSession || readStoredSession();
+  const isKnownAdmin =
+    activeUserRole === 'usr-admin' ||
+    activeUserRole.startsWith('usr-admin-') ||
+    storedSession?.rol === 'admin' ||
+    (window as any).sesionActual?.rol === 'admin';
   const defaultAdminUser: Usuario = {
-    id: 'usr-admin',
-    nombre: (window as any).sesionActual?.nombre || 'Administrador',
+    id: activeUserRole || 'usr-admin',
+    nombre: storedSession?.nombre || (window as any).sesionActual?.nombre || 'Administrador',
     email: 'admin@coccolefit.com',
     rol: 'admin',
     pin: ''
   };
   const defaultEmployeeUser: Usuario = {
     id: activeUserRole || 'usr-staff',
-    nombre: (window as any).sesionActual?.nombre || 'Colaborador',
+    nombre: storedSession?.nombre || (window as any).sesionActual?.nombre || 'Colaborador',
     rol: 'empleado',
     pin: ''
   };
   const currentUser = state.usuarios.find(u => 
     u.id === activeUserRole ||
     (Boolean(activeUserRole) && u.nombre?.toLowerCase() === activeUserRole.toLowerCase())
-  ) || (activeUserRole === 'usr-admin' || (window as any).sesionActual?.rol === 'admin' ? defaultAdminUser : defaultEmployeeUser);
+  ) || (isKnownAdmin ? defaultAdminUser : defaultEmployeeUser);
 
    // Obtener métricas globales del negocio
   const metrics = getGlobalMetrics(state.tareas, state.ventas, state.productos, filtroGeneral);
@@ -2302,8 +2400,10 @@ export default function App() {
     };
 
     let updatedClientes = [...(state.clientes || [])];
-    let finalStickersAfterSale = 2;
-    let rewardWasRedeemedNow = Boolean(nuevaVenta.cliente_reward_redeemed_now);
+    const saleTotal = Number(nuevaVenta.total || 0);
+    const qualifiesForSticker = saleTotal >= MIN_PURCHASE_FOR_STICKER;
+    let finalStickersAfterSale = qualifiesForSticker ? 2 : 1;
+    let rewardWasRedeemedNow = qualifiesForSticker && Boolean(nuevaVenta.cliente_reward_redeemed_now);
 
     if (nuevaVenta.cliente_telefono) {
       const cleanPhone = nuevaVenta.cliente_telefono.trim();
@@ -2324,25 +2424,25 @@ export default function App() {
               );
 
         const prevRewards = Number(existing.rewards_redeemed ?? 0);
-        const shouldResetCycle = Boolean(nuevaVenta.cliente_reward_redeemed_now) || prevStickers >= 10;
+        const loyaltyCalc = calculateLoyaltyAfterSale(prevStickers, prevRewards, saleTotal);
 
-        const nextStickers = shouldResetCycle
-          ? 1
-          : Number(nuevaVenta.cliente_stickers_count) || (prevStickers + 1);
+        const nextStickers = loyaltyCalc.qualifiesForSticker
+          ? (loyaltyCalc.rewardRedeemedNow
+              ? 1
+              : Number(nuevaVenta.cliente_stickers_count) || loyaltyCalc.nextStickers)
+          : prevStickers;
 
-        const nextRewards = shouldResetCycle
-          ? Math.max(Number(nuevaVenta.cliente_rewards_redeemed || 0), prevRewards + 1)
-          : Number(nuevaVenta.cliente_rewards_redeemed ?? prevRewards);
+        const nextRewards = loyaltyCalc.qualifiesForSticker && loyaltyCalc.rewardRedeemedNow
+          ? Math.max(Number(nuevaVenta.cliente_rewards_redeemed || 0), loyaltyCalc.nextRewards)
+          : prevRewards;
 
-        if (shouldResetCycle) {
-          rewardWasRedeemedNow = true;
-        }
+        rewardWasRedeemedNow = loyaltyCalc.qualifiesForSticker && loyaltyCalc.rewardRedeemedNow;
         finalStickersAfterSale = nextStickers;
 
         const updatedCli: Cliente = {
           ...existing,
           nombre: nuevaVenta.cliente_nombre || existing.nombre,
-          total_compras_monto: Number(existing.total_compras_monto || 0) + Number(nuevaVenta.total || 0),
+          total_compras_monto: Number(existing.total_compras_monto || 0) + saleTotal,
           total_compras_count: Number(existing.total_compras_count || 0) + 1,
           visitas_acumuladas: nextStickers,
           stickers_count: nextStickers,
@@ -2352,7 +2452,9 @@ export default function App() {
         updatedClientes[existingIdx] = updatedCli;
         upsertCustomerInSupabase(updatedCli);
       } else if (nuevaVenta.cliente_nombre) {
-        const nextStickers = Number(nuevaVenta.cliente_stickers_count) || 2;
+        const nextStickers = qualifiesForSticker
+          ? (Number(nuevaVenta.cliente_stickers_count) || 2)
+          : 1;
         const nextRewards = Number(nuevaVenta.cliente_rewards_redeemed ?? 0);
         finalStickersAfterSale = nextStickers;
 
@@ -2361,7 +2463,7 @@ export default function App() {
           nombre: nuevaVenta.cliente_nombre,
           telefono: cleanPhone,
           fecha_registro: today,
-          total_compras_monto: Number(nuevaVenta.total || 0),
+          total_compras_monto: saleTotal,
           total_compras_count: 1,
           visitas_acumuladas: nextStickers,
           stickers_count: nextStickers,
@@ -2390,10 +2492,15 @@ export default function App() {
         '¡Premio redimido! El nuevo ciclo del cliente inicia con 1 sello activo',
         'success'
       );
-    } else {
+    } else if (qualifiesForSticker) {
       pushNotification(
         `¡Venta registrada! El cliente sumó 1 sello por su compra y ahora tiene ${sellosCiclo}/10 sellos acumulados.`,
         'success'
+      );
+    } else {
+      pushNotification(
+        `Venta registrada. Compras menores a $${MIN_PURCHASE_FOR_STICKER.toLocaleString('es-CO')} no acumulan sello (el cliente mantiene ${sellosCiclo}/10 sellos).`,
+        'info'
       );
     }
   };
@@ -2436,6 +2543,9 @@ export default function App() {
     setState(prev => {
       const targetVenta = (prev.ventasRegistradas || []).find(v => v.id === ventaId);
       if (!targetVenta) return prev;
+      // Evitar doble anulación y doble descuento de sellos
+      if (isSaleAnulada(targetVenta)) return prev;
+
       anuladaVenta = {
         ...targetVenta,
         estado: 'Anulada' as const,
@@ -2449,25 +2559,56 @@ export default function App() {
         return v;
       });
 
+      let stickerRemoved = false;
       let updatedClientes = [...(prev.clientes || [])];
-      if (targetVenta.cliente_telefono) {
-        const cleanPhone = targetVenta.cliente_telefono.trim();
-        const existingIdx = updatedClientes.findIndex(
-          c => c.telefono.replace(/\D/g, '') === cleanPhone.replace(/\D/g, '') || c.telefono === cleanPhone
+      if (targetVenta.cliente_telefono || targetVenta.cliente_id) {
+        const cleanPhone = (targetVenta.cliente_telefono || '').trim();
+        const existingIdx = updatedClientes.findIndex(c =>
+          saleBelongsToCliente(targetVenta, c) ||
+          (cleanPhone && (c.telefono.replace(/\D/g, '') === cleanPhone.replace(/\D/g, '') || c.telefono === cleanPhone))
         );
         if (existingIdx >= 0) {
           const existing = updatedClientes[existingIdx];
-          const updatedCli = {
+          const prevStickers =
+            existing.stickers_count !== undefined && existing.stickers_count !== null && Number(existing.stickers_count) > 0
+              ? Number(existing.stickers_count)
+              : Math.max(Number(existing.visitas_acumuladas ?? 0), 1);
+
+          const hadEarnedSticker =
+            targetVenta.cliente_earned_sticker !== undefined
+              ? Boolean(targetVenta.cliente_earned_sticker)
+              : saleQualifiesForSticker(targetVenta.total, targetVenta.fecha, 'Completada');
+
+          let nextStickers = prevStickers;
+          if (hadEarnedSticker) {
+            nextStickers = Math.max(1, prevStickers - 1);
+            stickerRemoved = nextStickers < prevStickers;
+          }
+
+          // Reconciliar también contra todas las ventas vigentes (cubre cualquier anulación previa)
+          const draftCli: Cliente = {
             ...existing,
-            total_compras_monto: Math.max(0, existing.total_compras_monto - targetVenta.total),
-            total_compras_count: Math.max(0, existing.total_compras_count - 1)
+            total_compras_monto: Math.max(0, Number(existing.total_compras_monto || 0) - Number(targetVenta.total || 0)),
+            total_compras_count: Math.max(0, Number(existing.total_compras_count || 0) - 1),
+            stickers_count: nextStickers,
+            visitas_acumuladas: nextStickers
           };
-          updatedClientes[existingIdx] = updatedCli;
-          upsertCustomerInSupabase(updatedCli);
+          const { cliente: reconciledCli } = reconcileCustomerStickersFromSales(draftCli, updatedVentas);
+          if ((reconciledCli.stickers_count ?? nextStickers) < prevStickers) {
+            stickerRemoved = true;
+          }
+
+          updatedClientes[existingIdx] = reconciledCli;
+          upsertCustomerInSupabase(reconciledCli);
         }
       }
 
-      pushNotification(`Venta anulada por el Administrador. Motivo: ${motivo}`, 'alert');
+      pushNotification(
+        stickerRemoved
+          ? `Venta anulada por el Administrador. Se retiró el sello de fidelización asociado. Motivo: ${motivo}`
+          : `Venta anulada por el Administrador. Motivo: ${motivo}`,
+        'alert'
+      );
 
       return {
         ...prev,
@@ -2503,8 +2644,7 @@ export default function App() {
       <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-30 shadow-xs w-full">
         {/* Navbar top row */}
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-col md:flex-row justify-between items-center gap-3">
-          
-          <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 w-full">
             <div className="flex items-center gap-2 shrink-0">
               <Logo size="sm" />
               <div>
@@ -2517,67 +2657,77 @@ export default function App() {
               </div>
             </div>
 
-            {/* Información del Usuario y Cerrar Sesión */}
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-              <div className="flex flex-col text-right">
-                <span className="text-sm font-bold text-[#2C3E50]">{currentUser.nombre}</span>
+            {/* Información del Usuario, Campanita/Recargar y Cerrar Sesión */}
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+              <div className="flex flex-col text-left sm:text-right min-w-0">
+                <span className="text-sm font-bold text-[#2C3E50] truncate">{currentUser.nombre}</span>
                 <span className="text-[10px] font-bold text-[#4B9CD3] uppercase tracking-wider">{currentUser.rol === 'admin' ? 'Administrador' : 'Staff'}</span>
               </div>
-              <button
-                id="sync-data-button"
-                onClick={handleSyncData}
-                disabled={isSyncing}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-[#4B9CD3] hover:bg-[#3A85B8] active:bg-[#2C6F99] disabled:bg-[#4B9CD3]/60 disabled:cursor-not-allowed rounded-lg shadow-xs transition-all cursor-pointer shrink-0"
-                title="Sincronizar datos con la nube"
-              >
-                {isSyncing ? 'Sincronizando...' : 'Actualizar Datos'}
-              </button>
-              <button
-                id="btn-cerrar-sesion"
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (typeof (window as any).cerrarSesion === 'function') {
-                    (window as any).cerrarSesion();
-                  } else {
-                    if ((window as any).sesionActual) {
-                      (window as any).sesionActual = { rol: null, nombre: null };
+
+              {/* Grupo derecho: Instalar PWA, campanita, recargar y Cerrar Sesión */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <PWAInstallButton />
+                {/* Alarma sonora toggle button (campanita) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSoundEnabled(prev => !prev);
+                    pushNotification(soundEnabled ? 'Alarma sonora desactivada.' : 'Alarma sonora activada.', 'info');
+                  }}
+                  aria-pressed={soundEnabled}
+                  aria-label={soundEnabled ? 'Alarma sonora activa (clic para silenciar)' : 'Alarma sonora inactiva (clic para activar)'}
+                  title={soundEnabled ? 'Alarma sonora activa (clic para silenciar)' : 'Alarma sonora inactiva (clic para activar)'}
+                  className={`relative p-1.5 rounded-lg border transition-all flex items-center justify-center cursor-pointer ${
+                    soundEnabled
+                      ? 'bg-sky-50 text-[#4B9CD3] border-[#AED6F1] hover:bg-sky-100'
+                      : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200/70'
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <>
+                      <Bell className="w-4 h-4" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#4B9CD3] absolute top-1 right-1" />
+                    </>
+                  ) : (
+                    <BellOff className="w-4 h-4" />
+                  )}
+                </button>
+
+                {/* Actualizar página */}
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="p-1.5 text-slate-500 hover:text-blue-600 bg-white hover:bg-blue-50 border border-[#E2E8F0] hover:border-blue-200 rounded-lg transition-all flex items-center justify-center cursor-pointer"
+                  title="Actualizar página"
+                  aria-label="Actualizar página"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+
+                <button
+                  id="btn-cerrar-sesion"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (typeof (window as any).cerrarSesion === 'function') {
+                      (window as any).cerrarSesion();
+                    } else {
+                      if ((window as any).sesionActual) {
+                        (window as any).sesionActual = { rol: null, nombre: null };
+                      }
+                      localStorage.removeItem('coccole_sesion');
+                      localStorage.removeItem('coccole_active_user_role');
+                      setActiveSession(null);
+                      setActiveUserRole(null);
+                      window.location.reload();
                     }
-                    localStorage.removeItem('coccole_sesion');
-                    setActiveUserRole(null);
-                    window.location.reload();
-                  }
-                }}
-                className="px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-[#2C3E50] border border-[#E2E8F0] hover:bg-slate-50 rounded-lg transition-all cursor-pointer"
-              >
-                Cerrar Sesión
-              </button>
+                  }}
+                  className="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-[#2C3E50] border border-[#E2E8F0] hover:bg-slate-50 rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Cerrar Sesión
+                </button>
+              </div>
+            </div>
           </div>
-
-          {/* Derecha: Instalar PWA, alarma sonora y recargar */}
-          <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-            <PWAInstallButton />
-            {/* Alarma sonora toggle button */}
-            <button
-              onClick={() => {
-                setSoundEnabled(prev => !prev);
-                pushNotification(soundEnabled ? 'Alarma sonora desactivada.' : 'Alarma sonora activada.', 'info');
-              }}
-              className={`p-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 ${soundEnabled ? 'bg-sky-50 text-sky-800 border-[#AED6F1]' : 'bg-slate-100 text-slate-500 border-slate-200'}`}
-              title="Activar/Desactivar Alerta Sonora de Stock Cero"
-            >
-              <span>{soundEnabled ? 'Alarma Activa' : 'Alarma Inactiva'}</span>
-            </button>
-
-            {/* Actualizar página */}
-            <button
-              onClick={() => window.location.reload()}
-              className="p-1.5 text-slate-500 hover:text-blue-600 bg-white hover:bg-blue-50 border border-[#E2E8F0] hover:border-blue-200 rounded-lg transition-all"
-              title="Actualizar página"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-        </div>
-        </div>
         </div>
         {/* Abajo del Header: Menú principal con las pestañas (solo visible si es Admin) */}
         {currentUser.rol === 'admin' && (

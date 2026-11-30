@@ -114,15 +114,22 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
           // Buscar perfil coincidente en Supabase o en usuarios locales
           const adminProfile = usuarios.find(u => u.email?.toLowerCase() === cleanEmail || u.id === authData.user.id) 
             || admins[0] 
-            || { id: authData.user.id, nombre: 'Administrador' };
+            || { id: authData.user.id, nombre: 'Administrador', email: cleanEmail, rol: 'admin' as const, pin: '' };
+          const resolvedAdmin: Usuario = {
+            ...adminProfile,
+            id: adminProfile.id,
+            nombre: adminProfile.nombre || 'Administrador',
+            email: adminProfile.email || cleanEmail,
+            rol: 'admin'
+          };
           setIsLoggingIn(false);
-          const sesion = { rol: 'admin', nombre: adminProfile.nombre || 'Administrador', id: adminProfile.id };
+          const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre, id: resolvedAdmin.id };
           (window as any).sesionActual = sesion;
           try {
             localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-            localStorage.setItem('coccole_active_user_role', adminProfile.id);
+            localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
           } catch (e) {}
-          onLogin(adminProfile.id);
+          onLogin(resolvedAdmin.id, resolvedAdmin);
           return;
         }
       }
@@ -134,27 +141,29 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
       );
 
       if (adminMatch) {
+        const resolvedAdmin: Usuario = { ...adminMatch, rol: 'admin' };
         setIsLoggingIn(false);
-        const sesion = { rol: 'admin', nombre: adminMatch.nombre || 'Administrador', id: adminMatch.id };
+        const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
         (window as any).sesionActual = sesion;
         try {
           localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-          localStorage.setItem('coccole_active_user_role', adminMatch.id);
+          localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
         } catch (e) {}
-        onLogin(adminMatch.id);
+        onLogin(resolvedAdmin.id, resolvedAdmin);
         return;
       }
 
       if ((cleanEmail === 'carlos@coccolefit.com' || cleanEmail === 'admin@coccolefit.com' || cleanEmail === 'mariana.silva@coccolefit.com') && cleanPass === 'admin123') {
-        const defaultAdmin = admins[0] || { id: 'usr-admin', nombre: 'Administrador' };
+        const defaultAdmin = admins[0] || { id: 'usr-admin', nombre: 'Administrador', email: cleanEmail, rol: 'admin' as const, pin: '' };
+        const resolvedAdmin: Usuario = { ...defaultAdmin, rol: 'admin' };
         setIsLoggingIn(false);
-        const sesion = { rol: 'admin', nombre: defaultAdmin.nombre || 'Administrador', id: defaultAdmin.id };
+        const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
         (window as any).sesionActual = sesion;
         try {
           localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-          localStorage.setItem('coccole_active_user_role', defaultAdmin.id);
+          localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
         } catch (e) {}
-        onLogin(defaultAdmin.id);
+        onLogin(resolvedAdmin.id, resolvedAdmin);
         return;
       }
 
@@ -197,17 +206,18 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         clave_maestra: regClaveMaestra.trim()
       });
 
-      // Upsert a Supabase si está disponible
-      await upsertProfileInSupabase({
+      const createdAdmin: Usuario = {
         id: newAdminId,
         nombre: regNombre.trim(),
         email: regEmail.trim(),
         rol: 'admin',
         password: regPassword.trim(),
         clave_maestra: regClaveMaestra.trim()
-      });
+      };
+      // Upsert a Supabase si está disponible
+      await upsertProfileInSupabase(createdAdmin);
 
-      onLogin(newAdminId);
+      onLogin(newAdminId, createdAdmin);
     } else {
       setError('Error al crear la cuenta. Contacte soporte.');
     }
@@ -259,7 +269,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             localStorage.setItem('coccole_sesion', JSON.stringify((window as any).sesionActual));
             localStorage.setItem('coccole_active_user_role', result.user.id);
           } catch (e) {}
-          if (typeof (window as any).inicializarSesionProgresoEmpleadoSeguro === 'function') {
+          if (resolvedRol !== 'admin' && typeof (window as any).inicializarSesionProgresoEmpleadoSeguro === 'function') {
             (window as any).inicializarSesionProgresoEmpleadoSeguro(empNombre);
           }
           if (typeof (window as any).activarSuscripcionTiempoRealSegura === 'function') {
@@ -300,7 +310,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
             localStorage.setItem('coccole_active_user_role', emp.id);
           } catch (e) {}
-          onLogin(emp.id);
+          onLogin(emp.id, emp);
           return;
         } else {
           setError('PIN incorrecto para el colaborador seleccionado.');
@@ -319,7 +329,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
             localStorage.setItem('coccole_active_user_role', empMatch.id);
           } catch (e) {}
-          onLogin(empMatch.id);
+          onLogin(empMatch.id, empMatch);
           return;
         } else {
           setError('PIN no encontrado');

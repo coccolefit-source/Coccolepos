@@ -251,7 +251,7 @@ export default function RegistroClientePublico() {
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-500 mt-1.5 font-medium leading-relaxed">
-            Regístrate en segundos y acumula beneficios en cada visita.
+            Regístrate en segundos, recibe tu sello de bienvenida y acumula 1 sello en compras desde <strong className="text-[#2C3E50]">$13.000</strong>.
           </p>
         </div>
 

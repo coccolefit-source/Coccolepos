@@ -698,7 +698,7 @@ export default function TarjetaFidelizacionDigital({
         </div>
 
         <p className="text-[11px] text-center text-slate-500 font-medium pt-1">
-          Los sellos se actualizan automáticamente en vivo cuando registras tu compra en caja.
+          Acumulas 1 sello por cada compra desde <strong className="text-[#0c4a6e]">$13.000</strong>. Los sellos se actualizan automáticamente en vivo al registrar tu compra en caja.
         </p>
       </div>
 
