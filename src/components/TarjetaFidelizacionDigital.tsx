@@ -445,8 +445,8 @@ export default function TarjetaFidelizacionDigital({
           {/* 1. ENCABEZADO DE LA TARJETA */}
           <div className="flex items-start justify-between gap-2.5 pb-4 border-b border-white/25">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-16 rounded-2xl coccole-logo-badge px-1.5 py-1 shadow-md border border-white flex items-center justify-center overflow-hidden shrink-0">
-                <Logo size="xs" onLightSurface className="w-full" />
+              <div className="h-12 w-24 rounded-2xl coccole-logo-badge px-2 py-1 shadow-md border border-white flex items-center justify-center overflow-hidden shrink-0">
+                <Logo size="xs" onLightSurface />
               </div>
               <div>
                 <span className="inline-block px-2 py-0.5 rounded-md bg-[#FFFDF6]/20 border border-white/50 text-[#FFFDF6] text-[9px] font-black tracking-widest uppercase mb-0.5">

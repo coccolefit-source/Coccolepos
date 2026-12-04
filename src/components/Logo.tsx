@@ -18,16 +18,16 @@ export const Logo: React.FC<LogoProps> = ({
   const [imageError, setImageError] = useState(false);
 
   const imageHeightClasses = {
-    xs: 'h-7',
-    sm: 'h-10 sm:h-11',
+    xs: 'h-8',
+    sm: 'h-11 sm:h-12',
     md: 'h-14 sm:h-16',
     lg: 'h-20 sm:h-24',
     xl: 'h-24 sm:h-28'
   };
 
   const fallbackSizeClasses = {
-    xs: 'w-7 h-7',
-    sm: 'w-9 h-9',
+    xs: 'w-8 h-8',
+    sm: 'w-10 h-10',
     md: 'w-12 h-12',
     lg: 'w-16 h-16',
     xl: 'w-24 h-24'
@@ -37,13 +37,17 @@ export const Logo: React.FC<LogoProps> = ({
 
   if (variant === 'image' && !imageError) {
     return (
-      <div className={`coccole-logo-wrap relative inline-flex items-center justify-center shrink-0 select-none ${className}`}>
+      <div
+        className={`coccole-logo-wrap relative inline-flex items-center justify-center shrink-0 select-none aspect-[895/440] ${heightClass} ${className}`}
+      >
         <img
           src={LOGO_MASK_SRC}
+          width={895}
+          height={440}
           alt="Coccole Fit - Placer sin culpa"
           referrerPolicy="no-referrer"
           onError={() => setImageError(true)}
-          className={`${heightClass} w-auto max-w-full object-contain block opacity-0 pointer-events-none`}
+          className="w-full h-full object-contain block opacity-0 pointer-events-none"
         />
         <span
           aria-hidden="true"

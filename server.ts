@@ -123,7 +123,11 @@ export class ErrorOverlay {}
     app.use(
       express.static(distPath, {
         setHeaders: (res, pathUrl) => {
-          if (pathUrl.endsWith('.html')) {
+          if (
+            pathUrl.endsWith('.html') ||
+            pathUrl.endsWith('sw.js') ||
+            pathUrl.endsWith('registerSW.js')
+          ) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
             res.setHeader('Pragma', 'no-cache');
             res.setHeader('Expires', '0');
