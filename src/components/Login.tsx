@@ -564,13 +564,8 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         
         {/* Cabecera / Identidad Coccole Fit */}
         <div className="flex flex-col items-center mb-6">
-          <Logo size="xl" className="mb-3" />
-          <h1 className="font-extrabold text-2xl text-[#2C3E50] tracking-tight leading-none mb-1.5">
-            COCCOLE FIT
-          </h1>
-          <p className="text-[11px] text-slate-500 tracking-widest font-bold uppercase">
-            Placer sin culpa
-          </p>
+          <Logo size="xl" className="mb-1" />
+          <h1 className="sr-only">COCCOLE FIT — Placer sin culpa</h1>
 
           {/* Badge de Estado Supabase DB */}
           <div className="mt-3 flex items-center gap-2">

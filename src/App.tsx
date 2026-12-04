@@ -2790,14 +2790,7 @@ export default function App() {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 w-full">
             <div className="flex items-center gap-2 shrink-0">
               <Logo size="sm" />
-              <div>
-                <h1 className="font-bold text-base text-[#2C3E50] tracking-tight leading-none">
-                  COCCOLE FIT
-                </h1>
-                <p className="text-[9px] text-gray-500 tracking-widest font-semibold leading-none mt-1">
-                  Placer sin culpa
-                </p>
-              </div>
+              <h1 className="sr-only">COCCOLE FIT — Placer sin culpa</h1>
             </div>
 
             {/* Información del Usuario, Campanita/Recargar y Cerrar Sesión */}

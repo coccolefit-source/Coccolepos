@@ -15,6 +15,8 @@ html[data-theme="azul"] {
   --theme-primary: #4B9CD3;
   --theme-primary-hover: #3A82B4;
   --theme-primary-active: #2C6F99;
+  --theme-logo: #1F8AC6;
+  --theme-logo-light: #1F8AC6;
   --theme-soft: #EBF5FB;
   --theme-soft-60: rgba(235, 245, 251, 0.6);
   --theme-soft-40: rgba(235, 245, 251, 0.4);
@@ -28,6 +30,8 @@ html[data-theme="magenta"] {
   --theme-primary: #C2185B;
   --theme-primary-hover: #A3134B;
   --theme-primary-active: #880E4F;
+  --theme-logo: #B51252;
+  --theme-logo-light: #B51252;
   --theme-soft: #FCE4EC;
   --theme-soft-60: rgba(252, 228, 236, 0.65);
   --theme-soft-40: rgba(252, 228, 236, 0.42);
@@ -41,6 +45,8 @@ html[data-theme="morado"] {
   --theme-primary: #7C3AED;
   --theme-primary-hover: #6D28D9;
   --theme-primary-active: #5B21B6;
+  --theme-logo: #6D28D9;
+  --theme-logo-light: #6D28D9;
   --theme-soft: #F3E8FF;
   --theme-soft-60: rgba(243, 232, 255, 0.65);
   --theme-soft-40: rgba(243, 232, 255, 0.42);
@@ -54,6 +60,8 @@ html[data-theme="fucsia"] {
   --theme-primary: #D946EF;
   --theme-primary-hover: #C026D3;
   --theme-primary-active: #A21CAF;
+  --theme-logo: #C026D3;
+  --theme-logo-light: #C026D3;
   --theme-soft: #FAE8FF;
   --theme-soft-60: rgba(250, 232, 255, 0.65);
   --theme-soft-40: rgba(250, 232, 255, 0.42);
@@ -67,6 +75,8 @@ html[data-theme="lila"] {
   --theme-primary: #9B72CF;
   --theme-primary-hover: #8358BC;
   --theme-primary-active: #6D42A6;
+  --theme-logo: #7E52BA;
+  --theme-logo-light: #7E52BA;
   --theme-soft: #F5F0FF;
   --theme-soft-60: rgba(245, 240, 255, 0.7);
   --theme-soft-40: rgba(245, 240, 255, 0.45);
@@ -334,6 +344,7 @@ html[data-theme]:not([data-theme="azul"]) [class~="from-[#4B9CD3]"] {
 
 html.dark {
   color-scheme: dark;
+  --theme-logo: #5BB8F5;
   --theme-soft: rgba(75, 156, 211, 0.16);
   --theme-soft-60: rgba(75, 156, 211, 0.14);
   --theme-soft-40: rgba(75, 156, 211, 0.1);
@@ -343,6 +354,7 @@ html.dark {
 html.dark[data-theme="magenta"] {
   --theme-primary: #EC407A;
   --theme-primary-hover: #D81B60;
+  --theme-logo: #FF5C93;
   --theme-soft: rgba(236, 64, 122, 0.16);
   --theme-soft-60: rgba(236, 64, 122, 0.14);
   --theme-soft-40: rgba(236, 64, 122, 0.1);
@@ -352,6 +364,7 @@ html.dark[data-theme="magenta"] {
 html.dark[data-theme="morado"] {
   --theme-primary: #A78BFA;
   --theme-primary-hover: #8B5CF6;
+  --theme-logo: #B794FF;
   --theme-soft: rgba(167, 139, 250, 0.16);
   --theme-soft-60: rgba(167, 139, 250, 0.14);
   --theme-soft-40: rgba(167, 139, 250, 0.1);
@@ -361,6 +374,7 @@ html.dark[data-theme="morado"] {
 html.dark[data-theme="fucsia"] {
   --theme-primary: #E879F9;
   --theme-primary-hover: #D946EF;
+  --theme-logo: #F087FF;
   --theme-soft: rgba(232, 121, 249, 0.16);
   --theme-soft-60: rgba(232, 121, 249, 0.14);
   --theme-soft-40: rgba(232, 121, 249, 0.1);
@@ -370,6 +384,7 @@ html.dark[data-theme="fucsia"] {
 html.dark[data-theme="lila"] {
   --theme-primary: #C4B5FD;
   --theme-primary-hover: #A78BFA;
+  --theme-logo: #D6C3FF;
   --theme-soft: rgba(196, 181, 253, 0.16);
   --theme-soft-60: rgba(196, 181, 253, 0.14);
   --theme-soft-40: rgba(196, 181, 253, 0.1);
@@ -551,3 +566,32 @@ html.dark input::placeholder,
 html.dark textarea::placeholder {
   color: #78839B !important;
 }
+
+/* Logo oficial Coccole Fit con contraste dinámico según el tema activo */
+.coccole-logo-wrap {
+  filter: drop-shadow(0 1.5px 1.2px rgba(15, 23, 42, 0.18));
+  transition: filter 0.25s ease;
+}
+html.dark .coccole-logo-wrap {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.52));
+}
+.coccole-logo-mark {
+  background-color: var(--theme-logo, #1F8AC6);
+  -webkit-mask-image: url('/logo-mask.png');
+  mask-image: url('/logo-mask.png');
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  transition: background-color 0.25s ease;
+}
+.coccole-logo-mark--light {
+  background-color: var(--theme-logo-light, #1F8AC6);
+}
+.coccole-logo-badge,
+html.dark .coccole-logo-badge {
+  background-color: #ffffff !important;
+}
+

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { getSupabaseClient } from '../lib/supabaseClient';
 import { getColombiaIsoTimestamp } from '../utils/dateColombia';
 import TarjetaFidelizacionDigital, { ClienteWalletData } from './TarjetaFidelizacionDigital';
+import { Logo } from './Logo';
 import {
   Sparkles,
   ShieldCheck,
@@ -241,9 +242,8 @@ export default function RegistroClientePublico() {
 
         {/* Encabezado */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EBF5FB] text-[#4B9CD3] text-[11px] font-extrabold uppercase tracking-wider mb-2.5">
-            <Sparkles className="w-3.5 h-3.5" />
-            COCCOLE FIT
+          <div className="flex justify-center mb-3">
+            <Logo size="md" />
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-black text-[#2C3E50] tracking-tight">

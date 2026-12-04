@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { getSupabaseClient } from '../lib/supabaseClient';
+import { Logo } from './Logo';
 import {
   Gift,
   Sparkles,
@@ -444,16 +445,8 @@ export default function TarjetaFidelizacionDigital({
           {/* 1. ENCABEZADO DE LA TARJETA */}
           <div className="flex items-start justify-between gap-2.5 pb-4 border-b border-white/25">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#FFFDF6] p-0.5 shadow-md border border-white flex items-center justify-center overflow-hidden shrink-0">
-                <img
-                  src="/logo.jpeg"
-                  alt="Coccole POS"
-                  className="w-full h-full object-cover rounded-[14px]"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).style.display = 'none';
-                  }}
-                />
-                <Sparkles className="w-5 h-5 text-[#0284c7] hidden" />
+              <div className="h-11 w-16 rounded-2xl coccole-logo-badge px-1.5 py-1 shadow-md border border-white flex items-center justify-center overflow-hidden shrink-0">
+                <Logo size="xs" onLightSurface className="w-full" />
               </div>
               <div>
                 <span className="inline-block px-2 py-0.5 rounded-md bg-[#FFFDF6]/20 border border-white/50 text-[#FFFDF6] text-[9px] font-black tracking-widest uppercase mb-0.5">
