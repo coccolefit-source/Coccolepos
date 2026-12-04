@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import {
   Usuario,
   Tarea,
@@ -46,6 +46,7 @@ import {
   applyThemeToDocument,
   getSavedColorTheme,
   getSavedDarkModePreference,
+  hydrateThemePreferences,
   resolveEffectiveDarkMode,
   saveColorTheme,
   saveDarkModePreference
@@ -180,6 +181,31 @@ export default function App() {
   const [effectiveDark, setEffectiveDark] = useState<boolean>(() =>
     resolveEffectiveDarkMode(getSavedDarkModePreference())
   );
+  const userEditedColorRef = useRef(false);
+  const userEditedDarkRef = useRef(false);
+
+  // Hidratar preferencias desde almacenamiento durable (IndexedDB / Cache Storage) al abrir la app
+  useEffect(() => {
+    let active = true;
+    hydrateThemePreferences()
+      .then(result => {
+        if (!active) return;
+        if (!userEditedColorRef.current && result.colorTheme) {
+          setColorTheme(prev => (prev === result.colorTheme ? prev : result.colorTheme));
+        }
+        if (!userEditedDarkRef.current && result.darkModePreference) {
+          setDarkModePreference(prev =>
+            prev === result.darkModePreference ? prev : result.darkModePreference
+          );
+        }
+      })
+      .catch(() => {
+        // Ignorar errores de hidratación silenciosamente
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const syncTheme = () => {
@@ -211,12 +237,30 @@ export default function App() {
       }
     }
 
-    const handleVisibilityChange = () => {
-      if (!document.hidden && darkModePreference === 'auto') {
-        syncTheme();
+    const handleVisibilityOrPageShow = () => {
+      if (!document.hidden) {
+        const persistedColor = getSavedColorTheme();
+        const persistedDark = getSavedDarkModePreference();
+        const nextDark = resolveEffectiveDarkMode(persistedDark);
+        applyThemeToDocument(persistedColor, nextDark);
+        setColorTheme(prev => (prev === persistedColor ? prev : persistedColor));
+        setDarkModePreference(prev => (prev === persistedDark ? prev : persistedDark));
+        setEffectiveDark(nextDark);
       }
     };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const handleStorageSync = (e: StorageEvent) => {
+      if (e.key === 'coccole_color_theme' || e.key === 'coccole_dark_mode' || e.key === null) {
+        const persistedColor = getSavedColorTheme();
+        const persistedDark = getSavedDarkModePreference();
+        setColorTheme(prev => (prev === persistedColor ? prev : persistedColor));
+        setDarkModePreference(prev => (prev === persistedDark ? prev : persistedDark));
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrPageShow);
+    window.addEventListener('pageshow', handleVisibilityOrPageShow);
+    window.addEventListener('storage', handleStorageSync);
 
     // En modo automático, reevaluar cada minuto para cambiar al anochecer (6 PM) o amanecer (6 AM)
     const intervalId =
@@ -230,19 +274,27 @@ export default function App() {
           mediaQuery.removeListener(handleMediaChange);
         }
       }
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('visibilitychange', handleVisibilityOrPageShow);
+      window.removeEventListener('pageshow', handleVisibilityOrPageShow);
+      window.removeEventListener('storage', handleStorageSync);
       if (intervalId !== null) window.clearInterval(intervalId);
     };
   }, [colorTheme, darkModePreference]);
 
   const handleSelectColorTheme = (nextTheme: ColorThemeId) => {
-    setColorTheme(nextTheme);
+    userEditedColorRef.current = true;
     saveColorTheme(nextTheme);
+    applyThemeToDocument(nextTheme, effectiveDark);
+    setColorTheme(nextTheme);
   };
 
   const handleChangeDarkModePreference = (nextPref: DarkModePreference) => {
-    setDarkModePreference(nextPref);
+    userEditedDarkRef.current = true;
     saveDarkModePreference(nextPref);
+    const nextDark = resolveEffectiveDarkMode(nextPref);
+    applyThemeToDocument(colorTheme, nextDark);
+    setEffectiveDark(nextDark);
+    setDarkModePreference(nextPref);
   };
  
   const [state, setState] = useState(() => {

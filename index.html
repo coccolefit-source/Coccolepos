@@ -17,6 +17,58 @@
     <link rel="manifest" href="/manifest.json" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        try {
+          var validColors = { azul: '#4B9CD3', magenta: '#C2185B', morado: '#7C3AED', fucsia: '#D946EF', lila: '#9B72CF' };
+          var validDark = { auto: true, light: true, dark: true };
+          var readCookie = function (name) {
+            var prefix = name + '=';
+            var parts = (document.cookie || '').split(';');
+            for (var i = 0; i < parts.length; i++) {
+              var p = parts[i].trim();
+              if (p.indexOf(prefix) === 0) return decodeURIComponent(p.slice(prefix.length));
+            }
+            return null;
+          };
+          var readBest = function (key, tsKey, validator) {
+            var lsVal = null, lsTs = 0, cVal = null, cTs = 0;
+            try {
+              lsVal = window.localStorage.getItem(key);
+              lsTs = Number(window.localStorage.getItem(tsKey) || 0) || 0;
+            } catch (e) {}
+            try {
+              cVal = readCookie(key);
+              cTs = Number(readCookie(tsKey) || 0) || 0;
+            } catch (e) {}
+            var lsOk = lsVal && validator(lsVal);
+            var cOk = cVal && validator(cVal);
+            if (lsOk && cOk) return cTs > lsTs ? cVal : lsVal;
+            if (lsOk) return lsVal;
+            if (cOk) return cVal;
+            return null;
+          };
+          var color = readBest('coccole_color_theme', 'coccole_color_theme_ts', function (v) { return Boolean(validColors[v]); }) || 'azul';
+          var darkPref = readBest('coccole_dark_mode', 'coccole_dark_mode_ts', function (v) { return Boolean(validDark[v]); }) || 'auto';
+          var isDark = darkPref === 'dark';
+          if (darkPref === 'auto') {
+            var sysDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var hour = new Date().getHours();
+            try {
+              var hStr = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', hour: 'numeric', hour12: false }).format(new Date());
+              var parsedH = Number(hStr);
+              if (!isNaN(parsedH)) hour = parsedH;
+            } catch (e) {}
+            isDark = sysDark || hour >= 18 || hour < 6;
+          }
+          var root = document.documentElement;
+          root.setAttribute('data-theme', color);
+          root.classList.toggle('dark', isDark);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#0F111A' : validColors[color]);
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

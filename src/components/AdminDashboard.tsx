@@ -3935,15 +3935,15 @@ export default function AdminDashboard({
                       </div>
                       <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
                         <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tarjeta (Datáfono)</span>
-                        <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalTarjetaFiltered)}</span>
+                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalTarjetaFiltered)}</span>
                       </div>
                       <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
                         <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Transferencia</span>
-                        <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalTransferenciaFiltered)}</span>
+                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalTransferenciaFiltered)}</span>
                       </div>
                       <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
                         <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Rappi</span>
-                        <span className="text-sm font-black text-[#2C3E50] mt-0.5 block">{formatMoney(totalRappiFiltered)}</span>
+                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalRappiFiltered)}</span>
                       </div>
                     </div>
 
@@ -3951,17 +3951,17 @@ export default function AdminDashboard({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
                       <div className="bg-pink-50/40 border border-pink-200 p-3 rounded-lg text-center shadow-xs">
                         <span className="block text-[9px] font-extrabold text-pink-700 uppercase tracking-widest">Tarjeta Regalo</span>
-                        <span className="text-base font-black text-pink-700 mt-0.5 block">{formatMoney(totalTarjetaRegaloFiltered)}</span>
+                        <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalTarjetaRegaloFiltered)}</span>
                       </div>
 
                       <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
                         <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tickets Emitidos</span>
-                        <span className="text-base font-black text-slate-800 mt-0.5 block">{filteredSales.length} trans.</span>
+                        <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{filteredSales.length} trans.</span>
                       </div>
 
                       <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
                         <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Ticket Promedio</span>
-                        <span className="text-base font-black text-slate-800 mt-0.5 block">{formatMoney(ticketPromedio)}</span>
+                        <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(ticketPromedio)}</span>
                       </div>
 
                       <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg text-center">
