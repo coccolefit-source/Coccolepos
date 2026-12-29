@@ -4,6 +4,7 @@ import App from './App.tsx';
 import ErrorBoundary from './components/ErrorBoundary';
 import GlobalFeedbackHost from './components/GlobalFeedbackHost';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { SplashIntro } from './components/SplashIntro';
 import './index.css';
 import {
   applyThemeToDocument,
@@ -51,6 +52,7 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary moduleName="Coccole Fit POS">
+      <SplashIntro />
       <OfflineIndicator />
       <App />
       <GlobalFeedbackHost />

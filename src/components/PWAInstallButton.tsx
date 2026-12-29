@@ -43,10 +43,10 @@ export const PWAInstallButton: React.FC = () => {
             onClick={() => setShowIOSGuide(false)}
           >
             <div
-              className="w-full max-w-sm rounded-2xl bg-[#FFFDF6] border-2 border-[#4B9CD3] p-6 shadow-2xl text-[#2C3E50] space-y-3"
+              className="w-full max-w-sm rounded-3xl bg-white border border-slate-200/80 p-6 shadow-[0_16px_40px_rgba(15,23,42,0.16)] text-slate-900 space-y-3"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-sm font-extrabold text-[#2C3E50]">
+              <h3 className="text-sm font-semibold text-slate-900">
                 Instalar Coccole POS en iPhone / iPad
               </h3>
               <ol className="text-xs text-slate-600 space-y-2 list-decimal list-inside leading-relaxed">
@@ -63,7 +63,7 @@ export const PWAInstallButton: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="w-full rounded-xl bg-[#4B9CD3] hover:bg-[#3A82B4] py-2 text-xs font-extrabold text-white transition-colors cursor-pointer"
+                className="w-full rounded-xl bg-[#4B9CD3] hover:bg-[#3A82B4] py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 Entendido
               </button>

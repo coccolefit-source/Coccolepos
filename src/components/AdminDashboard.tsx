@@ -107,7 +107,8 @@ import {
   Receipt,
   MessageCircle,
   Gift,
-  KeyRound
+  KeyRound,
+  Loader2
 } from 'lucide-react';
 import { calcularTiempoTarea } from '../lib/taskUtils';
 import {
@@ -572,7 +573,7 @@ export default function AdminDashboard({
   const [empArea, setEmpArea] = useState<AreaType>('Cocina/Preparación');
   const [empMeta, setEmpMeta] = useState(6);
   const [empAvatar, setEmpAvatar] = useState(() => getInitialsAvatar('Colaborador'));
-  const [empInsignia, setEmpInsignia] = useState('Colaborador Fit 🥗');
+  const [empInsignia, setEmpInsignia] = useState('Colaborador Fit');
   const [empEmail, setEmpEmail] = useState('');
   const [empTelefono, setEmpTelefono] = useState('');
   const [empPin, setEmpPin] = useState('');
@@ -2324,7 +2325,7 @@ export default function AdminDashboard({
       setEmpArea(categorias.areasTrabajo[0] || 'Cocina/Preparación');
       setEmpMeta(6);
       setEmpAvatar(getInitialsAvatar('Colaborador'));
-      setEmpInsignia('Colaborador Fit 🥗');
+      setEmpInsignia('Colaborador Fit');
       setEmpEmail('');
       setEmpTelefono('');
       setEmpPin('');
@@ -2431,7 +2432,7 @@ export default function AdminDashboard({
     setEmpArea(u.area_preferida || (categorias.areasTrabajo[0] || 'Cocina/Preparación'));
     setEmpMeta(u.meta_tareas_diarias || 6);
     setEmpAvatar(u.foto_avatar);
-    setEmpInsignia(u.insignia_actual || 'Colaborador Fit 🥗');
+    setEmpInsignia(u.insignia_actual || 'Colaborador Fit');
     setEmpEmail(u.email || '');
     setEmpTelefono(u.telefono || '');
     setEmpPin('');
@@ -3372,15 +3373,15 @@ export default function AdminDashboard({
         return (
           <div className="space-y-6 w-full" id="ventas-dashboard-tab-panel">
             
-            {/* BARRA DE NAVEGACIÓN SUB-PESTAÑAS (VENTAS VS FIDELIZACIÓN VS AUDITORÍA DB) */}
-            <div className="flex bg-[#EBF5FB] p-1.5 rounded-xl gap-2 border border-[#AED6F1] w-full overflow-x-auto touch-pan-x min-w-full">
+            {/* BARRA DE NAVEGACIÓN SUB-PESTAÑAS (RESUMEN DE VENTAS / FIDELIZACIÓN / TARJETAS REGALO) */}
+            <div className="grid grid-cols-3 bg-[#EBF5FB] p-1.5 rounded-2xl gap-1.5 border border-[#AED6F1] w-full shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
               <button
                 type="button"
                 onClick={() => setVentasSubTab('reportes')}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                className={`py-2.5 px-2 text-[13px] sm:text-[13.5px] leading-snug rounded-xl transition-all cursor-pointer text-center ${
                   ventasSubTab === 'reportes'
-                    ? 'bg-[#4B9CD3] text-white shadow-2xs font-extrabold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                    ? 'bg-[#4B9CD3] text-white shadow-[0_3px_10px_rgba(15,23,42,0.12)] font-semibold'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/45 font-medium'
                 }`}
               >
                 Resumen de Ventas
@@ -3388,10 +3389,10 @@ export default function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setVentasSubTab('fidelizacion')}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                className={`py-2.5 px-2 text-[13px] sm:text-[13.5px] leading-snug rounded-xl transition-all cursor-pointer text-center ${
                   ventasSubTab === 'fidelizacion'
-                    ? 'bg-[#4B9CD3] text-white shadow-2xs font-extrabold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                    ? 'bg-[#4B9CD3] text-white shadow-[0_3px_10px_rgba(15,23,42,0.12)] font-semibold'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/45 font-medium'
                 }`}
               >
                 Fidelización
@@ -3399,10 +3400,10 @@ export default function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setVentasSubTab('tarjetas_regalo')}
-                className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
+                className={`py-2.5 px-2 text-[13px] sm:text-[13.5px] leading-snug rounded-xl transition-all cursor-pointer text-center ${
                   ventasSubTab === 'tarjetas_regalo'
-                    ? 'bg-[#4B9CD3] text-white shadow-2xs font-extrabold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+                    ? 'bg-[#4B9CD3] text-white shadow-[0_3px_10px_rgba(15,23,42,0.12)] font-semibold'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/45 font-medium'
                 }`}
               >
                 Tarjetas Regalo
@@ -3917,56 +3918,72 @@ export default function AdminDashboard({
             ) : (
               /* VISTA DE REPORTES DE VENTAS & CATÁLOGO POS ORIGINAL */
               <>
-              <div className="flex flex-col gap-6 w-full">
-                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm space-y-5 flex flex-col">
-                  {/* KPIs DE VENTAS (PRIMERO) */}
+              <div className="flex flex-col gap-5 w-full">
+                <div className="w-full bg-white border border-slate-200/80 rounded-[24px] p-4 sm:p-6 shadow-[0_4px_24px_rgba(15,23,42,0.045)] space-y-3.5 flex flex-col">
+                  {/* KPIs DE VENTAS (DISEÑO EDITORIAL LIMPIO) */}
                   <div className="space-y-3.5">
                     {/* TOTAL VENDIDO DESTACADO DE PRIMERO (ANCHO COMPLETO) */}
-                    <div className="bg-[#EBF5FB]/60 border border-[#AED6F1] p-3.5 rounded-lg text-center shadow-xs w-full">
-                      <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Total Vendido</span>
-                      <span className="text-lg font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalFilteredAmount)}</span>
+                    <div className="bg-[#EBF5FB]/60 border border-[#AED6F1] py-4 px-4 rounded-2xl text-center w-full">
+                      <span className="block text-[13px] font-medium text-slate-600">Total Vendido</span>
+                      <span className="text-[22px] sm:text-[26px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                        {formatMoney(totalFilteredAmount)}
+                      </span>
                     </div>
 
                     {/* KPI DESGLOSE MEDIOS DE PAGO */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Efectivo</span>
-                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalEfectivoFiltered)}</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+                        <span className="block text-[12.5px] font-medium text-slate-500">Efectivo</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {formatMoney(totalEfectivoFiltered)}
+                        </span>
                       </div>
-                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tarjeta (Datáfono)</span>
-                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalTarjetaFiltered)}</span>
+                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+                        <span className="block text-[12.5px] font-medium text-slate-500">Tarjeta (Datáfono)</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {formatMoney(totalTarjetaFiltered)}
+                        </span>
                       </div>
-                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Transferencia</span>
-                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalTransferenciaFiltered)}</span>
+                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+                        <span className="block text-[12.5px] font-medium text-slate-500">Transferencia</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {formatMoney(totalTransferenciaFiltered)}
+                        </span>
                       </div>
-                      <div className="bg-white border border-[#E2E8F0] p-3 rounded-lg text-center shadow-xs">
-                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Rappi</span>
-                        <span className="text-sm font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalRappiFiltered)}</span>
+                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+                        <span className="block text-[12.5px] font-medium text-slate-500">Rappi</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {formatMoney(totalRappiFiltered)}
+                        </span>
                       </div>
                     </div>
 
                     {/* KPIs DEL RANGO FILTRADO */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                      <div className="bg-pink-50/40 border border-pink-200 p-3 rounded-lg text-center shadow-xs">
-                        <span className="block text-[9px] font-extrabold text-pink-700 uppercase tracking-widest">Tarjeta Regalo</span>
-                        <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(totalTarjetaRegaloFiltered)}</span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="bg-[#FFF5F7] border border-pink-200/90 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
+                        <span className="block text-[12.5px] font-medium text-pink-600">Tarjeta Regalo</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {formatMoney(totalTarjetaRegaloFiltered)}
+                        </span>
                       </div>
 
-                      <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
-                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Tickets Emitidos</span>
-                        <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{filteredSales.length} trans.</span>
+                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+                        <span className="block text-[12.5px] font-medium text-slate-500">Tickets Emitidos</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {filteredSales.length} trans.
+                        </span>
                       </div>
 
-                      <div className="bg-slate-50 border border-slate-200 p-3 rounded-lg text-center">
-                        <span className="block text-[9px] font-extrabold text-slate-500 uppercase tracking-widest">Ticket Promedio</span>
-                        <span className="text-base font-black text-[#4B9CD3] mt-0.5 block">{formatMoney(ticketPromedio)}</span>
+                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
+                        <span className="block text-[12.5px] font-medium text-slate-500">Ticket Promedio</span>
+                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
+                          {formatMoney(ticketPromedio)}
+                        </span>
                       </div>
 
-                      <div className="bg-amber-50 border border-amber-200 p-3 rounded-lg text-center">
-                        <span className="block text-[9px] font-extrabold text-amber-800 uppercase tracking-widest">Vendedor Estrella</span>
-                        <span className="text-xs font-black text-amber-950 mt-1 block truncate" title={starSellerName}>
+                      <div className="bg-amber-50 border border-amber-200 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
+                        <span className="block text-[12.5px] font-medium text-amber-800">Vendedor Estrella</span>
+                        <span className="text-[16px] sm:text-[17px] font-semibold text-amber-950 mt-1.5 block truncate" title={starSellerName}>
                           {starSellerName}
                         </span>
                       </div>
@@ -3975,22 +3992,24 @@ export default function AdminDashboard({
                 </div>
 
                 {/* PANEL DE TENDENCIAS DE VENTAS (SEGUNDO) */}
-                <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
+                <div className="bg-white border border-slate-200/80 rounded-[24px] p-5 sm:p-6 shadow-[0_4px_24px_rgba(15,23,42,0.045)]">
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-4 mb-4">
                     <div>
-                      <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-2">
-                        <BarChart3 className="w-5 h-5 text-[#4B9CD3]" />
-                        Panel de Tendencias de Ventas
+                      <h3 className="text-[17px] sm:text-[18px] font-semibold text-slate-900 tracking-tight flex items-center gap-2.5">
+                        <BarChart3 className="w-5 h-5 text-[#4B9CD3] shrink-0" />
+                        <span>Panel de Tendencias de Ventas</span>
                       </h3>
-                      <p className="text-xs text-slate-500">Visualiza el comportamiento de ventas por rango temporal o comparativas mensuales.</p>
+                      <p className="text-[13px] sm:text-[13.5px] text-slate-500 mt-1 leading-relaxed">
+                        Visualiza el comportamiento de ventas por rango temporal o comparativas mensuales.
+                      </p>
                     </div>
 
-                    <div className="flex bg-[#EBF5FB] p-1 rounded-lg gap-1 border border-[#AED6F1] self-stretch md:self-auto">
+                    <div className="flex bg-[#EBF5FB] p-1 rounded-2xl gap-1 border border-[#AED6F1] self-stretch md:self-auto">
                       <button
                         type="button"
                         onClick={() => setChartView('7days')}
-                        className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
-                          chartView === '7days' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        className={`flex-1 md:flex-initial text-[12.5px] px-3 py-2 rounded-xl transition-all cursor-pointer ${
+                          chartView === '7days' ? 'bg-[#4B9CD3] text-white font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-medium'
                         }`}
                       >
                         Últimos 7 Días
@@ -3998,8 +4017,8 @@ export default function AdminDashboard({
                       <button
                         type="button"
                         onClick={() => setChartView('15days')}
-                        className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
-                          chartView === '15days' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        className={`flex-1 md:flex-initial text-[12.5px] px-3 py-2 rounded-xl transition-all cursor-pointer ${
+                          chartView === '15days' ? 'bg-[#4B9CD3] text-white font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-medium'
                         }`}
                       >
                         Últimos 15 Días
@@ -4007,8 +4026,8 @@ export default function AdminDashboard({
                       <button
                         type="button"
                         onClick={() => setChartView('monthly')}
-                        className={`flex-1 md:flex-initial text-xs font-bold px-3 py-1.5 rounded-md transition-all ${
-                          chartView === 'monthly' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        className={`flex-1 md:flex-initial text-[12.5px] px-3 py-2 rounded-xl transition-all cursor-pointer ${
+                          chartView === 'monthly' ? 'bg-[#4B9CD3] text-white font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-medium'
                         }`}
                       >
                         Mes tras Mes
@@ -4032,7 +4051,7 @@ export default function AdminDashboard({
                               {/* Columna de la barra */}
                               <div 
                                 style={{ height: `${Math.max(pct, 4)}%` }}
-                                className="w-full max-w-[48px] bg-gradient-to-t from-[#4B9CD3] to-[#4c8f44] rounded-t-md hover:brightness-110 transition-all duration-300 relative flex items-start justify-center shadow-xs"
+                                className="w-full max-w-[48px] bg-[#4B9CD3] rounded-t-md hover:brightness-105 transition-all duration-300 relative flex items-start justify-center shadow-2xs"
                               />
 
                               {/* Label de fecha */}
@@ -4062,17 +4081,17 @@ export default function AdminDashboard({
 
                 {/* TABLA / LOG DE TRANSACCIONES AUDITABLES (TERCERO) */}
                 <div className="w-full border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
-                  <div className="p-3 bg-[#FFFDF6] border-b border-slate-200 flex justify-between items-center">
-                    <h4 className="font-extrabold text-xs text-[#2C3E50] uppercase tracking-wider">
-                      Historial de Transacciones del Día (Vista de Auditoría Administrador)
+                  <div className="p-3 bg-slate-50/70 border-b border-slate-200 flex justify-between items-center">
+                    <h4 className="font-bold text-xs text-[#2C3E50]">
+                      Historial de transacciones del día
                     </h4>
-                    <span className="text-[10px] font-bold bg-[#EBF5FB] text-[#4B9CD3] px-2.5 py-1 rounded-full border border-[#AED6F1]">
+                    <span className="text-[11px] font-semibold bg-[#EBF5FB] text-[#4B9CD3] px-2.5 py-0.5 rounded-full border border-[#AED6F1]">
                       {filteredSales.length} Registro(s)
                     </span>
                   </div>
                   <div className="overflow-x-auto w-full">
                     <table className="w-full text-xs text-left text-slate-600">
-                      <thead className="bg-[#FFFDF6] text-slate-700 uppercase text-[9px] tracking-wider border-b border-slate-200">
+                      <thead className="bg-slate-50/70 text-slate-600 text-[11px] font-semibold border-b border-slate-200">
                         <tr>
                           <th className="px-4 py-3">Hora y Fecha</th>
                           <th className="px-4 py-3">Colaborador</th>
@@ -5044,14 +5063,14 @@ export default function AdminDashboard({
                 <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
                   <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
                     {/* Modal Header */}
-                    <div className="bg-gradient-to-r from-[#2C3E50] to-[#4B9CD3] p-4 text-white flex items-center justify-between">
+                    <div className="bg-slate-900 p-4 text-white flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
-                        <div className="p-2 bg-white/10 rounded-lg backdrop-blur-xs">
+                        <div className="p-2 bg-white/10 rounded-lg">
                           <Upload className="w-5 h-5 text-white" />
                         </div>
                         <div>
-                          <h3 className="text-sm font-black uppercase tracking-wide">Carga Masiva de Productos (CSV)</h3>
-                          <p className="text-[11px] text-sky-100">Sube múltiples productos al catálogo mediante un archivo CSV o Excel</p>
+                          <h3 className="text-sm font-bold">Carga Masiva de Productos (CSV)</h3>
+                          <p className="text-[11px] text-slate-300">Sube múltiples productos al catálogo mediante un archivo CSV o Excel</p>
                         </div>
                       </div>
                       <button
@@ -5539,10 +5558,10 @@ export default function AdminDashboard({
           <div className="w-full space-y-4">
             {/* Alertas Rápidas de Stock Bajo */}
             {inventario.filter(item => item.stock_actual <= item.stock_minimo_alerta).length > 0 && (
-              <div className="bg-red-50 border-l-4 border-red-500 text-red-900 rounded-xl p-4 shadow-2xs">
-                <p className="font-extrabold text-xs flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 animate-bounce" />
-                  ALERTA DE SEGURIDAD ALIMENTARIA: {inventario.filter(item => item.stock_actual <= item.stock_minimo_alerta).length} recursos están en niveles críticos de stock.
+              <div className="bg-red-50/80 border border-red-200 text-red-900 rounded-xl p-4">
+                <p className="font-bold text-xs flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                  Alerta de stock bajo: {inventario.filter(item => item.stock_actual <= item.stock_minimo_alerta).length} recursos están en niveles críticos de stock.
                 </p>
                 <p className="text-[11px] text-red-700 mt-1">
                   El personal de cocina y atención requiere reabastecimiento para mantener las metas diarias de ventas fit.
@@ -5551,9 +5570,9 @@ export default function AdminDashboard({
             )}
 
             <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4 pb-2 border-b border-[#FFFDF6]">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4 pb-2 border-b border-slate-100">
                 <div className="space-y-0.5">
-                  <h4 className="font-bold text-xs uppercase tracking-wider text-[#4B9CD3]">Control en Tiempo Real de Almacén</h4>
+                  <h4 className="font-bold text-xs text-[#4B9CD3]">Control en tiempo real de almacén</h4>
                   <p className="text-xs text-slate-500">Refleja automáticamente los conteos diarios ingresados por tu personal en las terminales.</p>
                 </div>
                 <div className="flex gap-1 bg-slate-50 p-1 border border-slate-200 rounded-lg text-[10px] font-bold">
@@ -5568,7 +5587,7 @@ export default function AdminDashboard({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-[#E2E8F0]/60 text-[10px] text-slate-400 uppercase font-black tracking-wider">
+                      <tr className="border-b border-[#E2E8F0]/60 text-[11px] text-slate-500 font-semibold">
                         <th className="py-2.5 px-3">Recurso</th>
                         <th className="py-2.5 px-3">Categoría</th>
                         <th className="py-2.5 px-3 text-center">Stock Actual</th>
@@ -5577,14 +5596,14 @@ export default function AdminDashboard({
                         <th className="py-2.5 px-3 text-right">Acciones</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#FFFDF6] text-xs">
+                    <tbody className="divide-y divide-slate-100 text-xs">
                       {inventario.map(item => {
                         const esCritico = item.stock_actual <= item.stock_minimo_alerta;
                         return (
                           <tr key={item.id} className={`hover:bg-slate-50/50 transition-colors ${esCritico ? 'bg-red-50/20' : ''}`}>
                             <td className="py-3 px-3 font-extrabold text-[#2C3E50]">
                               <div className="flex items-center gap-2">
-                                <div className={`w-2 h-2 rounded-full ${esCritico ? 'bg-red-500 animate-pulse' : 'bg-sky-500'}`} />
+                                <div className={`w-2 h-2 rounded-full ${esCritico ? 'bg-red-500' : 'bg-sky-500'}`} />
                                 {item.nombre}
                               </div>
                             </td>
@@ -6365,7 +6384,7 @@ export default function AdminDashboard({
                           setEmpNombre('');
                           setEmpArea(categorias.areasTrabajo[0] || 'Cocina/Preparación');
                           setEmpMeta(6);
-                          setEmpInsignia('Colaborador Fit 🥗');
+                          setEmpInsignia('Colaborador Fit');
                           setEmpEmail('');
                           setEmpTelefono('');
                           setEmpPin('');
@@ -6411,7 +6430,7 @@ export default function AdminDashboard({
                         <h4 className="font-bold text-xs text-[#2C3E50] truncate">{emp.nombre}</h4>
                         <p className="text-[10px] text-[#4B9CD3] font-semibold flex items-center gap-1 truncate">
                           <Award className="w-3 h-3 shrink-0" />
-                          {emp.insignia_actual || 'Colaborador Fit 🥗'}
+                          {emp.insignia_actual || 'Colaborador Fit'}
                         </p>
                         <div className="text-[10px] text-slate-500 space-y-0.5 pt-1 min-w-0">
                           {emp.email && (
@@ -6488,11 +6507,11 @@ export default function AdminDashboard({
                         </button>
                         <button
                           onClick={() => abrirGeminiConsultaTrabajador(emp)}
-                          className="text-[10px] font-bold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white py-1.5 px-2 rounded-md shadow-xs transition-all text-center cursor-pointer uppercase tracking-wider flex items-center justify-center gap-1"
-                          title="Preguntarle a Gemini AI sobre este colaborador con soporte de sus métricas"
+                          className="text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-white py-1.5 px-2 rounded-md transition-all text-center cursor-pointer flex items-center justify-center gap-1"
+                          title="Consultar análisis de rendimiento de este colaborador"
                         >
-                          <Sparkles className="w-3 h-3 text-amber-300 animate-pulse shrink-0" />
-                          <span className="truncate">Gemini IA</span>
+                          <MessageSquare className="w-3 h-3 shrink-0" />
+                          <span className="truncate">Consultar</span>
                         </button>
                       </div>
                     </div>
@@ -7481,11 +7500,11 @@ export default function AdminDashboard({
 
                 <button
                   onClick={() => abrirGeminiConsultaTrabajador(selectedPerformanceWorker, performanceData)}
-                  className="flex items-center gap-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-lg shadow-sm transition-all cursor-pointer"
-                  title="Preguntar a Gemini AI sobre este colaborador"
+                  className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3.5 py-1.5 rounded-lg transition-all cursor-pointer"
+                  title="Consultar análisis sobre este colaborador"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-                  <span>Preguntar a Gemini AI</span>
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Consultar colaborador</span>
                 </button>
 
                 <button
@@ -7508,7 +7527,7 @@ export default function AdminDashboard({
                   <div className="w-12 h-12 border-4 border-[#4B9CD3]/25 border-t-[#4B9CD3] rounded-full animate-spin"></div>
                   <div className="text-center">
                     <p className="text-xs font-bold text-slate-700">Generando análisis...</p>
-                    <p className="text-[10px] text-slate-500 mt-1">Gemini AI procesa metricas de asistencia, tareas y patrones de venta.</p>
+                    <p className="text-[11px] text-slate-500 mt-1">Analizando métricas de asistencia, tareas y patrones de venta.</p>
                   </div>
                 </div>
               ) : performanceError ? (
@@ -7524,32 +7543,32 @@ export default function AdminDashboard({
                 </div>
               ) : performanceData ? (
                 <div className="space-y-6 w-full">
-                  {/* Tarjeta de Acceso Directo y Consulta con Gemini AI */}
-                  <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 rounded-xl p-4 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-blue-500/30">
+                  {/* Tarjeta de Acceso Directo a Consulta de Rendimiento */}
+                  <div className="bg-slate-900 rounded-xl p-4 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border border-slate-800">
                     <div className="flex items-start gap-3">
-                      <div className="p-2.5 bg-blue-500/20 rounded-xl border border-blue-400/30 text-amber-300 shrink-0 mt-0.5">
-                        <Sparkles className="w-5 h-5 animate-pulse" />
+                      <div className="p-2.5 bg-white/10 rounded-xl text-white shrink-0 mt-0.5">
+                        <MessageSquare className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                            Asistente Gemini AI de {selectedPerformanceWorker.nombre}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-xs font-bold text-white">
+                            Consulta de rendimiento · {selectedPerformanceWorker.nombre}
                           </h4>
-                          <span className="text-[9px] font-bold bg-blue-500/30 text-blue-200 border border-blue-400/30 px-1.5 py-0.5 rounded">
-                            Métricas Vinculadas
+                          <span className="text-[10px] font-medium bg-white/10 text-slate-200 px-2 py-0.5 rounded-md">
+                            Métricas vinculadas
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                          Haz preguntas adicionales a Gemini sobre este colaborador: planes de mejora para horas valle, tácticas de venta cruzada de productos Fit, recuperación de puntos o redacción de feedback.
+                          Haz preguntas adicionales sobre este colaborador: planes de mejora para horas valle, tácticas de venta cruzada, recuperación de puntos o redacción de feedback.
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={() => abrirGeminiConsultaTrabajador(selectedPerformanceWorker, performanceData)}
-                      className="bg-white hover:bg-blue-50 text-slate-900 font-extrabold text-xs px-4 py-2 rounded-lg shadow-sm transition-all flex items-center gap-2 shrink-0 cursor-pointer"
+                      className="bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs px-4 py-2 rounded-lg transition-all flex items-center gap-2 shrink-0 cursor-pointer"
                     >
-                      <Bot className="w-4 h-4 text-blue-600" />
-                      <span>Consultar a Gemini</span>
+                      <MessageSquare className="w-4 h-4 text-slate-700" />
+                      <span>Abrir consulta</span>
                     </button>
                   </div>
 
@@ -8021,22 +8040,19 @@ export default function AdminDashboard({
         <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl border border-[#E2E8F0] overflow-hidden flex flex-col h-[90vh] max-h-[850px]">
             {/* Header */}
-            <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 px-6 py-4 flex items-center justify-between border-b border-blue-900/50 text-white shrink-0">
+            <div className="bg-slate-900 px-6 py-4 flex items-center justify-between border-b border-slate-800 text-white shrink-0">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-blue-500/20 rounded-xl border border-blue-400/40 text-amber-300">
-                  <Sparkles className="w-5 h-5 animate-pulse" />
+                <div className="p-2.5 bg-white/10 rounded-xl text-white">
+                  <MessageSquare className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-black tracking-wide text-white">
-                      Asistente Gemini AI — {geminiModalWorker.nombre}
+                    <h3 className="text-base font-bold text-white">
+                      Consulta de rendimiento — {geminiModalWorker.nombre}
                     </h3>
-                    <span className="text-[10px] font-bold bg-blue-500/30 text-blue-200 border border-blue-400/30 px-2 py-0.5 rounded-full">
-                      Asistente IA
-                    </span>
                   </div>
-                  <p className="text-[11px] text-blue-200/80 mt-0.5">
-                    Consultor estratégico respaldado con sus métricas reales de tareas, puntualidad y ventas de inventario
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    Análisis respaldado con métricas reales de tareas, puntualidad y ventas de inventario
                   </p>
                 </div>
               </div>
@@ -8073,47 +8089,47 @@ export default function AdminDashboard({
             </div>
 
             {/* Barra de métricas contextuales del colaborador */}
-            <div className="bg-[#FFFDF6] border-b border-[#E2E8F0] px-6 py-2.5 flex items-center justify-between gap-3 text-xs overflow-x-auto shrink-0">
+            <div className="bg-slate-50/70 border-b border-[#E2E8F0] px-6 py-2.5 flex items-center justify-between gap-3 text-xs overflow-x-auto shrink-0">
               <div className="flex items-center gap-4 text-[11px] text-slate-600 whitespace-nowrap">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-400 uppercase text-[9px]">Cumplimiento:</span>
-                  <span className="font-extrabold text-[#2C3E50]">
+                  <span className="font-semibold text-slate-500">Cumplimiento:</span>
+                  <span className="font-bold text-[#2C3E50]">
                     {geminiWorkerContext?.eficienciaPuntualidad?.cumplimientoPct || geminiModalWorker.tareasCumplidasPct || '88%'}
                   </span>
                 </div>
                 <div className="h-3 w-px bg-slate-200"></div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-400 uppercase text-[9px]">Puntualidad:</span>
-                  <span className="font-extrabold text-slate-700">
+                  <span className="font-semibold text-slate-500">Puntualidad:</span>
+                  <span className="font-bold text-slate-700">
                     {geminiWorkerContext?.eficienciaPuntualidad?.puntualidadPct || '92%'}
                   </span>
                 </div>
                 <div className="h-3 w-px bg-slate-200"></div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-400 uppercase text-[9px]">Ventas:</span>
-                  <span className="font-extrabold text-emerald-700">
+                  <span className="font-semibold text-slate-500">Ventas:</span>
+                  <span className="font-bold text-emerald-700">
                     {geminiWorkerContext?.patronesVenta?.volumenTotal || geminiModalWorker.ventasTotales || '145 unidades'}
                   </span>
                 </div>
                 <div className="h-3 w-px bg-slate-200"></div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-400 uppercase text-[9px]">Día Pico:</span>
+                  <span className="font-semibold text-slate-500">Día pico:</span>
                   <span className="font-bold text-slate-800">
                     {geminiWorkerContext?.patronesVenta?.diaMaxVenta?.fecha || 'Viernes'}
                   </span>
                 </div>
                 <div className="h-3 w-px bg-slate-200"></div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-400 uppercase text-[9px]">Día Menor:</span>
+                  <span className="font-semibold text-slate-500">Día menor:</span>
                   <span className="font-bold text-amber-700">
                     {geminiWorkerContext?.patronesVenta?.diaMinVenta?.fecha || 'Lunes'}
                   </span>
                 </div>
               </div>
 
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                Datos vinculados en tiempo real
+              <span className="text-[11px] font-medium text-emerald-700 shrink-0 flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                Datos actualizados
               </span>
             </div>
 
@@ -8154,8 +8170,8 @@ export default function AdminDashboard({
                   >
                     <div className="flex items-end gap-2 max-w-[88%] sm:max-w-[80%]">
                       {!isUser && (
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shrink-0 shadow-xs mb-1">
-                          <Bot className="w-4 h-4" />
+                        <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shrink-0 mb-1">
+                          <MessageSquare className="w-4 h-4" />
                         </div>
                       )}
 
@@ -8224,20 +8240,15 @@ export default function AdminDashboard({
                 );
               })}
 
-              {/* Indicador de carga de Gemini */}
+              {/* Indicador de carga */}
               {geminiLoading && (
                 <div className="flex items-end gap-2 max-w-[80%]">
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shrink-0 shadow-xs">
-                    <Bot className="w-4 h-4 animate-spin" />
+                  <div className="w-8 h-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shrink-0">
+                    <Loader2 className="w-4 h-4 animate-spin" />
                   </div>
-                  <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-xs p-3.5 shadow-xs flex items-center gap-3">
-                    <div className="flex gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-blue-600 animate-bounce" style={{ animationDelay: '0ms' }}></span>
-                      <span className="w-2 h-2 rounded-full bg-indigo-600 animate-bounce" style={{ animationDelay: '150ms' }}></span>
-                      <span className="w-2 h-2 rounded-full bg-blue-400 animate-bounce" style={{ animationDelay: '300ms' }}></span>
-                    </div>
-                    <span className="text-xs font-semibold text-slate-600">
-                      Gemini está analizando los datos de {geminiModalWorker.nombre}...
+                  <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-xs p-3.5 shadow-xs flex items-center gap-2.5">
+                    <span className="text-xs font-medium text-slate-600">
+                      Analizando los datos de {geminiModalWorker.nombre}...
                     </span>
                   </div>
                 </div>
@@ -8258,16 +8269,16 @@ export default function AdminDashboard({
                     type="text"
                     value={geminiInputText}
                     onChange={(e) => setGeminiInputText(e.target.value)}
-                    placeholder={`Pregúntale a Gemini sobre ${geminiModalWorker.nombre} (rendimiento, tácticas, horas valle)...`}
+                    placeholder={`Escribe tu consulta sobre ${geminiModalWorker.nombre} (rendimiento, ventas, turnos)...`}
                     disabled={geminiLoading}
-                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-slate-400"
+                    className="w-full text-xs bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-500 transition-all placeholder:text-slate-400"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={!geminiInputText.trim() || geminiLoading}
-                  className="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-bold text-xs px-5 py-3 rounded-xl transition-all shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-semibold text-xs px-5 py-3 rounded-xl transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span>Enviar</span>
@@ -8275,7 +8286,7 @@ export default function AdminDashboard({
               </form>
 
               <div className="flex items-center justify-between text-[10px] text-slate-400 px-1">
-                <span>Presiona Enter para enviar. Gemini utiliza el modelo oficial gemini-3.8-flash del servidor.</span>
+                <span>Presiona Enter para enviar.</span>
                 <span className="font-semibold text-slate-500">
                   {geminiChatMessages.length} {geminiChatMessages.length === 1 ? 'mensaje' : 'mensajes'} en sesión
                 </span>

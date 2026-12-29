@@ -1261,16 +1261,16 @@ export default function FinancierosModule({
               type="button"
               onClick={handleGenerateFinancialDeck}
               disabled={isGeneratingDeck}
-              className="px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-700 hover:to-purple-700 shadow-md flex items-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-slate-900 text-white hover:bg-slate-800 shadow-xs flex items-center gap-1.5 disabled:opacity-50"
             >
               {isGeneratingDeck ? (
                 <>
                   <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Generando Deck...
+                  Generando reporte...
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" /> Generar Deck Financiero (Gemini)
+                  <FileText className="w-3.5 h-3.5" /> Reporte ejecutivo
                 </>
               )}
             </button>
@@ -1282,10 +1282,10 @@ export default function FinancierosModule({
                 e.stopPropagation();
                 setIsChatModalOpen(true);
               }}
-              className="px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer bg-gradient-to-r from-sky-600 to-indigo-600 text-white hover:from-sky-700 hover:to-indigo-700 shadow-md flex items-center gap-1.5 active:scale-95"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-[#4B9CD3] text-white hover:bg-[#3A82B4] shadow-xs flex items-center gap-1.5"
             >
-              <Sparkles className="w-4 h-4 text-amber-300" />
-              <span>Preguntar al Chat de Gemini (Filtro Actual)</span>
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Consultar finanzas</span>
             </button>
           </div>
         </div>
@@ -1894,22 +1894,22 @@ export default function FinancierosModule({
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
             
             {/* Header Modal */}
-            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-indigo-900 to-slate-900 text-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-white/10 rounded-xl text-indigo-300">
-                  <Sparkles className="w-5 h-5" />
+                <div className="p-2 bg-white/10 rounded-xl text-white">
+                  <FileText className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black tracking-wide">{deckData.tituloDeck || 'Deck Ejecutivo Financiero'}</h3>
-                  <p className="text-[11px] text-slate-300">Generado por Gemini con base en el periodo filtrado</p>
+                  <h3 className="text-sm font-semibold">{deckData.tituloDeck || 'Reporte Ejecutivo Financiero'}</h3>
+                  <p className="text-[11px] text-slate-300">Resumen calculado con base en el período filtrado</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsDeckModalOpen(false)}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-xs font-bold"
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-xs font-medium"
               >
-                Cerrar ✕
+                Cerrar
               </button>
             </div>
 
@@ -1968,32 +1968,27 @@ export default function FinancierosModule({
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-5">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-100 gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-gradient-to-br from-pink-500 to-amber-500 text-white rounded-xl shadow-xs">
-                      <Award className="w-5 h-5" />
+                    <div className="p-2 bg-[#EBF5FB] text-[#4B9CD3] rounded-xl">
+                      <Award className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                          Productos Estrella del Menú (Agrupación Especial del Deck)
-                        </h4>
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-pink-100 text-pink-800 border border-pink-200">
-                          Exclusivo Deck
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-medium">
+                      <h4 className="text-sm font-semibold text-slate-900">
+                        Productos estrella del menú
+                      </h4>
+                      <p className="text-[11px] text-slate-500 font-normal">
                         Rendimiento y tendencia para tus 4 pilares: Fresas con crema, Batidos de proteína, Sándwiches y Ensaladas de frutas.
                       </p>
                     </div>
                   </div>
 
                   {/* Selector rápido de categoría estrella */}
-                  <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
                     <button
                       type="button"
                       onClick={() => setDeckStarTab('todas')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer ${
                         deckStarTab === 'todas'
-                          ? 'bg-slate-900 text-white shadow-xs'
+                          ? 'bg-slate-900 text-white shadow-xs font-semibold'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -2002,46 +1997,46 @@ export default function FinancierosModule({
                     <button
                       type="button"
                       onClick={() => setDeckStarTab('fresas')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer ${
                         deckStarTab === 'fresas'
-                          ? 'bg-pink-600 text-white shadow-xs'
+                          ? 'bg-pink-600 text-white shadow-xs font-semibold'
                           : 'text-slate-600 hover:text-pink-600'
                       }`}
                     >
-                      🍓 Fresas
+                      Fresas
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeckStarTab('proteina')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer ${
                         deckStarTab === 'proteina'
-                          ? 'bg-amber-600 text-white shadow-xs'
+                          ? 'bg-amber-600 text-white shadow-xs font-semibold'
                           : 'text-slate-600 hover:text-amber-600'
                       }`}
                     >
-                      🥤 Proteína
+                      Proteína
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeckStarTab('sandwiches')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer ${
                         deckStarTab === 'sandwiches'
-                          ? 'bg-orange-600 text-white shadow-xs'
+                          ? 'bg-orange-600 text-white shadow-xs font-semibold'
                           : 'text-slate-600 hover:text-orange-600'
                       }`}
                     >
-                      🥪 Sándwiches
+                      Sándwiches
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeckStarTab('ensaladas')}
-                      className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 text-[11px] font-medium rounded-lg transition-all cursor-pointer ${
                         deckStarTab === 'ensaladas'
-                          ? 'bg-emerald-600 text-white shadow-xs'
+                          ? 'bg-emerald-600 text-white shadow-xs font-semibold'
                           : 'text-slate-600 hover:text-emerald-600'
                       }`}
                     >
-                      🥗 Ensaladas
+                      Ensaladas
                     </button>
                   </div>
                 </div>
@@ -2059,18 +2054,15 @@ export default function FinancierosModule({
                         onClick={() => setDeckStarTab(catKey)}
                         className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-3 ${
                           isSelected
-                            ? `${cat.bgColor} ${cat.borderColor} shadow-xs ring-1 ring-slate-300/40`
+                            ? `${cat.bgColor} ${cat.borderColor} shadow-xs`
                             : 'bg-white border-slate-200 opacity-60 hover:opacity-100'
                         }`}
                       >
                         <div className="flex justify-between items-center">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xl">{cat.icono}</span>
-                            <span className={`text-xs font-black uppercase tracking-wider ${cat.textColor}`}>
-                              {cat.nombre}
-                            </span>
-                          </div>
-                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 shadow-2xs">
+                          <span className={`text-xs font-semibold ${cat.textColor}`}>
+                            {cat.nombre}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-500 tabular-nums">
                             {sharePct}%
                           </span>
                         </div>
@@ -2133,10 +2125,10 @@ export default function FinancierosModule({
                         {(['todas', 'fresas', 'proteina', 'sandwiches', 'ensaladas'] as const).map(catKey => {
                           const labels: Record<string, string> = {
                             todas: 'Todas',
-                            fresas: '🍓 Fresas',
-                            proteina: '🥤 Proteína',
-                            sandwiches: '🥪 Sándwiches',
-                            ensaladas: '🥗 Ensaladas'
+                            fresas: 'Fresas',
+                            proteina: 'Proteína',
+                            sandwiches: 'Sándwiches',
+                            ensaladas: 'Ensaladas'
                           };
                           const isAct = deckStarTab === catKey;
                           return (
@@ -2205,11 +2197,10 @@ export default function FinancierosModule({
                         return (
                           <div key={catKey} className="bg-slate-50/70 border border-slate-200 rounded-2xl p-4 space-y-3 flex flex-col justify-between">
                             <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
-                              <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                                <span>{cat.icono}</span>
-                                <span>{cat.nombre}</span>
+                              <span className="text-xs font-semibold text-slate-800">
+                                {cat.nombre}
                               </span>
-                              <span className="text-[10px] font-black px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-mono">
+                              <span className="text-[11px] font-semibold text-slate-700 tabular-nums">
                                 {isVentas ? formatMoney(cat.totalVendido) : `${cat.unidades} un.`}
                               </span>
                             </div>
@@ -2258,13 +2249,13 @@ export default function FinancierosModule({
                   </div>
                 </div>
 
-                {/* Insight cualitativo de Gemini para productos estrella */}
+                {/* Análisis cualitativo para productos estrella */}
                 {deckData.analisisProductosEstrella && (
-                  <div className="bg-pink-50/40 border border-pink-100 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5">
-                    <span className="font-black text-pink-800 uppercase text-[10px] tracking-wide block">
-                      Diagnóstico Gemini sobre Productos Estrella:
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-xs text-slate-700 space-y-1">
+                    <span className="font-semibold text-slate-900 text-xs block">
+                      Análisis de productos estrella
                     </span>
-                    <p className="leading-relaxed font-medium">
+                    <p className="leading-relaxed font-normal text-slate-600">
                       {deckData.analisisProductosEstrella.conclusionEstrellas ||
                        'Fresas con crema, batidos de proteína, sándwiches gourmet y ensaladas de frutas representan la máxima preferencia del cliente y garantizan el flujo de caja diario.'}
                     </p>
@@ -2276,20 +2267,15 @@ export default function FinancierosModule({
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-5">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-100 gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 bg-gradient-to-br from-indigo-500 to-sky-500 text-white rounded-xl shadow-xs">
-                      <BarChart3 className="w-5 h-5" />
+                    <div className="p-2 bg-[#EBF5FB] text-[#4B9CD3] rounded-xl">
+                      <BarChart3 className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                          Comportamiento por Días de la Semana
-                        </h4>
-                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
-                          Lunes a Domingo • Sin Fechas
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 font-medium">
-                        Patrones de venta en los días de la semana evaluando los últimos 7 días y la comparativa de las últimas 4 semanas.
+                      <h4 className="text-sm font-semibold text-slate-900">
+                        Comportamiento por días de la semana
+                      </h4>
+                      <p className="text-[11px] text-slate-500 font-normal">
+                        Patrones de venta de lunes a domingo evaluando los últimos 7 días y las últimas 4 semanas.
                       </p>
                     </div>
                   </div>
@@ -2333,10 +2319,10 @@ export default function FinancierosModule({
                       {(['todas', 'fresas', 'proteina', 'sandwiches', 'ensaladas'] as const).map(catKey => {
                         const labels: Record<string, string> = {
                           todas: 'Todas',
-                          fresas: '🍓 Fresas',
-                          proteina: '🥤 Proteína',
-                          sandwiches: '🥪 Sándwiches',
-                          ensaladas: '🥗 Ensaladas'
+                          fresas: 'Fresas',
+                          proteina: 'Proteína',
+                          sandwiches: 'Sándwiches',
+                          ensaladas: 'Ensaladas'
                         };
                         const isAct = deckStarTab === catKey;
                         return (
@@ -2426,8 +2412,8 @@ export default function FinancierosModule({
                         const isVentas = deckTrendMetric === 'ventas';
                         const maxDay = [...diasSemanaAnalytics.ultimos7Dias].sort((a, b) => b.metricValue - a.metricValue)[0];
                         return maxDay && maxDay.metricValue > 0 ? (
-                          <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                            🏆 Mayor {isVentas ? 'Venta' : 'Rotación'}: {maxDay.diaSemana} (
+                          <span className="text-xs font-medium text-emerald-700 tabular-nums">
+                            Mayor {isVentas ? 'venta' : 'rotación'}: {maxDay.diaSemana} (
                             {isVentas ? formatMoney(maxDay.metricValue) : `${Math.round(maxDay.metricValue)} un.`}
                             )
                           </span>
@@ -2451,26 +2437,26 @@ export default function FinancierosModule({
                               return (
                                 <div key={idx} className="flex-1 flex flex-col items-center h-full justify-end group relative">
                                   {/* Monto / Unidades sobre la barra */}
-                                  <span className={`text-[10px] font-black mb-1 whitespace-nowrap font-mono ${isBest ? 'text-emerald-700' : 'text-slate-700'}`}>
+                                  <span className={`text-[10px] font-semibold mb-1 whitespace-nowrap tabular-nums ${isBest ? 'text-emerald-700' : 'text-slate-700'}`}>
                                     {isVentas ? formatMoney(d.metricValue) : `${Math.round(d.metricValue)} un.`}
                                   </span>
 
                                   {/* Barra */}
                                   <div
                                     style={{ height: `${heightPct}%` }}
-                                    className={`w-full rounded-t-xl transition-all duration-300 group-hover:scale-y-105 ${
+                                    className={`w-full rounded-t-xl transition-all duration-300 ${
                                       isBest
-                                        ? 'bg-gradient-to-t from-emerald-600 to-teal-400 shadow-md shadow-emerald-200'
-                                        : 'bg-gradient-to-t from-[#4B9CD3] to-sky-300'
+                                        ? 'bg-emerald-600'
+                                        : 'bg-[#4B9CD3]'
                                     }`}
                                   ></div>
 
                                   {/* Etiqueta del Eje X: SOLO DÍA DE LA SEMANA */}
                                   <div className="mt-2 text-center">
-                                    <span className={`text-xs font-black block ${isBest ? 'text-emerald-800' : 'text-slate-800'}`}>
+                                    <span className={`text-xs font-semibold block ${isBest ? 'text-emerald-800' : 'text-slate-800'}`}>
                                       {d.diaSemana}
                                     </span>
-                                    <span className="text-[9px] text-slate-400 font-medium block">
+                                    <span className="text-[10px] text-slate-400 font-normal block">
                                       {d.transacciones} {d.transacciones === 1 ? 'venta' : 'ventas'}
                                     </span>
                                   </div>
@@ -2483,29 +2469,29 @@ export default function FinancierosModule({
                           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 pt-3 border-t border-slate-200/80">
                             {diasSemanaAnalytics.ultimos7Dias.map((d, idx) => (
                               <div key={idx} className="bg-white p-2 rounded-xl border border-slate-200/80 text-[10px] space-y-1 text-center">
-                                <span className="font-extrabold text-slate-800 block border-b border-slate-100 pb-0.5">{d.diaSemana}</span>
-                                <div className="space-y-0.5 text-left text-[9px] text-slate-600">
+                                <span className="font-semibold text-slate-800 block border-b border-slate-100 pb-0.5">{d.diaSemana}</span>
+                                <div className="space-y-0.5 text-left text-[10px] text-slate-600">
                                   <div className="flex justify-between">
-                                    <span>🍓 Fresas:</span>
-                                    <strong className="text-pink-700 font-bold">
+                                    <span>Fresas</span>
+                                    <strong className="text-pink-700 font-semibold tabular-nums">
                                       {isVentas ? formatMoney(d.fresas) : `${Math.round(d.fresas)} un.`}
                                     </strong>
                                   </div>
                                   <div className="flex justify-between">
-                                    <span>🥤 Prot.:</span>
-                                    <strong className="text-amber-700 font-bold">
+                                    <span>Proteína</span>
+                                    <strong className="text-amber-700 font-semibold tabular-nums">
                                       {isVentas ? formatMoney(d.proteina) : `${Math.round(d.proteina)} un.`}
                                     </strong>
                                   </div>
                                   <div className="flex justify-between">
-                                    <span>🥪 Sánd.:</span>
-                                    <strong className="text-orange-700 font-bold">
+                                    <span>Sándw.</span>
+                                    <strong className="text-orange-700 font-semibold tabular-nums">
                                       {isVentas ? formatMoney(d.sandwiches) : `${Math.round(d.sandwiches)} un.`}
                                     </strong>
                                   </div>
                                   <div className="flex justify-between">
-                                    <span>🥗 Ensal.:</span>
-                                    <strong className="text-emerald-700 font-bold">
+                                    <span>Ensal.</span>
+                                    <strong className="text-emerald-700 font-semibold tabular-nums">
                                       {isVentas ? formatMoney(d.ensaladas) : `${Math.round(d.ensaladas)} un.`}
                                     </strong>
                                   </div>
@@ -3365,22 +3351,22 @@ export default function FinancierosModule({
       {isChatModalOpen && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-sky-900 via-indigo-900 to-slate-900 text-white">
+            <div className="flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-white/10 rounded-xl text-sky-300">
-                  <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+                <div className="p-2 bg-white/10 rounded-xl text-white">
+                  <BarChart3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black tracking-wide">Chat Inteligente Gemini (Filtro Activo)</h3>
-                  <p className="text-[11px] text-slate-300">Consulta sobre ventas, productos (rotación, cero rotación), gastos y horarios ({startDate} a {endDate})</p>
+                  <h3 className="text-sm font-semibold">Consulta financiera</h3>
+                  <p className="text-[11px] text-slate-300">Ventas, rotación de productos, gastos y horarios ({startDate} a {endDate})</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsChatModalOpen(false)}
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-xs font-bold"
+                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer text-xs font-medium"
               >
-                Cerrar ✕
+                Cerrar
               </button>
             </div>
 

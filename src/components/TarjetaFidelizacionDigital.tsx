@@ -460,34 +460,35 @@ export default function TarjetaFidelizacionDigital({
 
             {/* Badges con bordes nítidos */}
             <div className="flex flex-col items-end shrink-0 gap-1">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFFDF6] border border-white text-[#0284c7] text-[9px] font-black uppercase tracking-wider shadow-2xs">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                En Vivo
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-white/80 text-[#0284c7] text-[10px] font-bold shadow-2xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Activo
               </span>
               {rewardsRedeemed > 0 && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-300 text-slate-900 border border-white text-[9px] font-black uppercase">
-                  🏆 {rewardsRedeemed} {rewardsRedeemed === 1 ? 'Premio' : 'Premios'}
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-900 border border-white text-[10px] font-bold">
+                  <Award className="w-3 h-3" />
+                  {rewardsRedeemed} {rewardsRedeemed === 1 ? 'Premio' : 'Premios'}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Datos del Titular en recuadro crema/blanco contrastante */}
-          <div className="my-3.5 p-3 rounded-2xl bg-[#FFFDF6] text-[#0c4a6e] border border-white shadow-sm flex items-center justify-between gap-2">
+          {/* Datos del Titular en recuadro blanco contrastante */}
+          <div className="my-3.5 p-3 rounded-2xl bg-white text-[#0c4a6e] border border-white shadow-sm flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <span className="text-[9px] font-extrabold uppercase tracking-widest text-[#0284c7] block">
-                CLIENTE TITULAR
+              <span className="text-[10px] font-bold text-[#0284c7] block">
+                Cliente titular
               </span>
-              <p className="text-sm sm:text-base font-black text-[#0c4a6e] tracking-wide truncate mt-0.5">
+              <p className="text-sm sm:text-base font-extrabold text-[#0c4a6e] truncate mt-0.5">
                 {displayName}
               </p>
             </div>
             {displayPhone && (
               <div className="text-right shrink-0 pl-2 border-l border-sky-100">
-                <span className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400 block">
-                  CELULAR
+                <span className="text-[10px] font-bold text-slate-400 block">
+                  Celular
                 </span>
-                <p className="text-xs font-black text-[#0284c7] tracking-wider mt-0.5">
+                <p className="text-xs font-extrabold text-[#0284c7] mt-0.5">
                   {displayPhone}
                 </p>
               </div>
@@ -497,14 +498,14 @@ export default function TarjetaFidelizacionDigital({
           {/* 2. ÁREA DE LOS 10 SELLOS TEMÁTICOS COCCOLE */}
           <div className="my-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-[#FFFDF6] flex items-center gap-1.5">
+              <span className="text-xs font-bold text-white flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-amber-200" />
                 Ruta de Sabores Coccole
               </span>
               <button
                 type="button"
                 onClick={fetchClienteData}
-                className="text-[10px] font-extrabold text-[#0284c7] bg-[#FFFDF6] hover:bg-white px-2.5 py-1 rounded-full border border-white flex items-center gap-1 cursor-pointer transition-all shadow-2xs"
+                className="text-[11px] font-bold text-[#0284c7] bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-white flex items-center gap-1 cursor-pointer transition-all shadow-2xs"
                 title="Actualizar sellos"
               >
                 <RefreshCw className="w-3 h-3" />
@@ -513,39 +514,40 @@ export default function TarjetaFidelizacionDigital({
             </div>
 
             {/* Leyenda rápida de los 4 productos insignia */}
-            <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold text-[#FFFDF6]/95">
-              <span className="px-2 py-0.5 rounded-full bg-pink-50 text-pink-800 border border-pink-200">
-                🍓 Fresas
+            <div className="mb-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/90 text-pink-800 border border-pink-100">
+                Fresas
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#fef3c7] text-amber-900 border border-[#fcd34d]">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/90 text-amber-900 border border-amber-100">
                 Batido Vainilla
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-orange-50 text-amber-900 border border-amber-200">
-                🥪 Sándwich
+              <span className="px-2.5 py-0.5 rounded-full bg-white/90 text-orange-900 border border-orange-100">
+                Sándwich
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200">
-                🥗 Ensalada
+              <span className="px-2.5 py-0.5 rounded-full bg-white/90 text-emerald-900 border border-emerald-100">
+                Ensalada
               </span>
             </div>
 
             {/* Banner de Meta Completada (10/10) o Sello de Bienvenida */}
             {isGoalCompleted ? (
-              <div className="mb-3 px-3.5 py-2.5 rounded-2xl bg-[#FFFDF6] border-2 border-amber-300 text-[#0c4a6e] flex items-center justify-center gap-2 text-center shadow-md animate-bounce">
+              <div className="mb-3 px-3.5 py-2.5 rounded-2xl bg-white border border-amber-300 text-[#0c4a6e] flex items-center justify-center gap-2 text-center shadow-sm">
                 <Gift className="w-5 h-5 text-amber-500 shrink-0" />
-                <span className="text-xs sm:text-[13px] font-black text-[#0c4a6e]">
+                <span className="text-xs sm:text-[13px] font-extrabold text-[#0c4a6e]">
                   ¡Completaste tus 10 sellos! Reclama tu premio en caja
                 </span>
               </div>
             ) : (
-              <div className="mb-3 px-3 py-1.5 rounded-xl bg-white/20 border border-white/50 flex items-center justify-center gap-1.5 text-center backdrop-blur-2xs">
-                <span className="text-xs font-extrabold text-[#FFFDF6] tracking-wide">
-                  🎁 ¡Primer sello de bienvenida regalado!
+              <div className="mb-3 px-3 py-1.5 rounded-xl bg-white/15 border border-white/35 flex items-center justify-center gap-1.5 text-center backdrop-blur-2xs">
+                <Gift className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                <span className="text-xs font-bold text-white">
+                  Primer sello de bienvenida incluido
                 </span>
               </div>
             )}
 
             {/* Cuadrícula de 10 casillas (2 filas de 5) */}
-            <div className="bg-[#0369a1]/45 border-2 border-white/35 rounded-2xl p-3.5 sm:p-4 shadow-inner backdrop-blur-2xs">
+            <div className="bg-[#0369a1]/45 border border-white/30 rounded-2xl p-3.5 sm:p-4 shadow-inner backdrop-blur-2xs">
               <div className="grid grid-cols-5 gap-2.5 sm:gap-3">
                 {STAMP_MATRIX.map((stamp) => {
                   const isCompleted = stamp.slot <= sellosActivos;
@@ -558,10 +560,10 @@ export default function TarjetaFidelizacionDigital({
                       className="aspect-square flex flex-col items-center justify-center relative"
                     >
                       {isCompleted ? (
-                        /* Sello Activo / Desbloqueado: Color temático por producto, ícono generoso y animación pop/bounce */
+                        /* Sello Activo / Desbloqueado */
                         <div
                           className={`w-full h-full rounded-full ${stamp.activeBgClass} border-2 ${stamp.activeBorderClass} ${stamp.activeRingClass} flex flex-col items-center justify-center transition-all duration-300 scale-100 hover:scale-105 ${
-                            isLatestActive || stamp.slot === 10 ? 'animate-bounce' : ''
+                            isLatestActive || stamp.slot === 10 ? 'ring-2 ring-white/80' : ''
                           }`}
                           style={{
                             animationDuration: stamp.slot === 10 ? '1.6s' : '2.2s',

@@ -47,26 +47,20 @@ export const ThemeControls: React.FC<ThemeControlsProps> = ({
     };
   }, [menuOpen]);
 
-  const handleCycleDarkMode = () => {
-    const next: DarkModePreference =
-      darkModePreference === 'auto'
-        ? 'dark'
-        : darkModePreference === 'dark'
-          ? 'light'
-          : 'auto';
-    onChangeDarkModePreference(next);
+  const handleToggleDarkMode = () => {
+    onChangeDarkModePreference(effectiveDark ? 'light' : 'dark');
   };
 
-  const darkModeTitle =
+  const darkToggleLabel =
     darkModePreference === 'auto'
-      ? `Modo Dark Automático (${effectiveDark ? 'Oscuro activo' : 'Claro activo'} · clic para forzar Oscuro)`
-      : darkModePreference === 'dark'
-        ? 'Modo Dark activado manualmente (clic para Claro)'
-        : 'Modo Claro activado manualmente (clic para Automático)';
+      ? `Modo ${effectiveDark ? 'Oscuro' : 'Claro'} (Automático) · clic para cambiar`
+      : effectiveDark
+        ? 'Cambiar a modo claro'
+        : 'Cambiar a modo oscuro';
 
   return (
     <div ref={containerRef} className="relative flex items-center gap-1 sm:gap-1.5 shrink-0">
-      {/* Botón Selector de Tema de Color */}
+      {/* Botón Selector de Tema de Color (icono minimalista) */}
       <button
         type="button"
         onClick={() => setMenuOpen(prev => !prev)}
@@ -74,40 +68,25 @@ export const ThemeControls: React.FC<ThemeControlsProps> = ({
         aria-haspopup="menu"
         aria-label={`Cambiar tema de color (actual: ${activeThemeMeta.label})`}
         title={`Tema de color: ${activeThemeMeta.label}`}
-        className="relative p-1.5 bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-lg transition-all flex items-center justify-center cursor-pointer text-slate-600"
+        className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
       >
-        <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4" style={{ color: activeThemeMeta.primary }} />
-        <span
-          className="w-2 h-2 rounded-full absolute -top-0.5 -right-0.5 ring-1 ring-white"
-          style={{ backgroundColor: activeThemeMeta.primary }}
-        />
+        <Palette className="w-[19px] h-[19px] stroke-[1.6]" />
       </button>
 
-      {/* Botón Modo Dark (Automático por defecto) */}
+      {/* Botón Modo Claro / Oscuro (icono minimalista) */}
       <button
         type="button"
-        onClick={handleCycleDarkMode}
-        aria-label={darkModeTitle}
-        title={darkModeTitle}
-        className={`relative p-1.5 rounded-lg border transition-all flex items-center justify-center cursor-pointer ${
-          darkModePreference === 'auto'
-            ? 'bg-[#EBF5FB] text-[#4B9CD3] border-[#AED6F1]'
-            : darkModePreference === 'dark'
-              ? 'bg-slate-800 text-amber-300 border-slate-700'
-              : 'bg-white text-amber-500 border-[#E2E8F0] hover:bg-slate-50'
-        }`}
+        role="switch"
+        aria-checked={effectiveDark}
+        aria-label={darkToggleLabel}
+        title={darkToggleLabel}
+        onClick={handleToggleDarkMode}
+        className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 active:scale-95 transition-all flex items-center justify-center cursor-pointer"
       >
-        {darkModePreference === 'auto' ? (
-          <>
-            <SunMoon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span className="text-[7px] font-black leading-none absolute -bottom-0.5 -right-0.5 px-1 py-0.5 rounded bg-[#4B9CD3] text-white">
-              A
-            </span>
-          </>
-        ) : darkModePreference === 'dark' ? (
-          <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        {effectiveDark ? (
+          <Moon className="w-[19px] h-[19px] stroke-[1.6]" />
         ) : (
-          <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          <Sun className="w-[19px] h-[19px] stroke-[1.6]" />
         )}
       </button>
 
@@ -115,15 +94,15 @@ export const ThemeControls: React.FC<ThemeControlsProps> = ({
       {menuOpen && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-2 w-60 bg-white border border-[#E2E8F0] rounded-xl shadow-lg p-3 z-50 space-y-3"
+          className="absolute right-0 top-full mt-2.5 w-60 bg-white border border-slate-200/80 rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.12)] p-3.5 z-50 space-y-3"
         >
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                Color del Tema
+              <span className="text-[11px] font-semibold text-slate-500">
+                Color del tema
               </span>
-              <span className="text-[10px] font-semibold text-slate-400">
-                Fondo blanco
+              <span className="text-[11px] font-medium text-slate-400">
+                Fondo claro
               </span>
             </div>
 

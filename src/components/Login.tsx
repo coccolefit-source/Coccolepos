@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Usuario } from '../types';
 import { Logo } from './Logo';
+import { AuthVerificationOverlay } from './AuthVerificationOverlay';
 import { 
   getSupabaseClient, 
   isSupabaseConfigured, 
@@ -26,7 +27,7 @@ interface LoginProps {
 }
 
 export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinResetNotification, onUpdateUserPin }: LoginProps) {
-  const [view, setView] = useState<'admin' | 'empleado' | 'register_admin'>('admin');
+  const [view, setView] = useState<'admin' | 'empleado' | 'register_admin'>('empleado');
   
   // Login Admin State
   const [adminEmail, setAdminEmail] = useState('');
@@ -82,6 +83,16 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  // Animación de verificación (4 píldoras girando -> Sello "Acceso verificado")
+  const [authOverlay, setAuthOverlay] = useState<{
+    phase: 'idle' | 'verifying' | 'verified';
+    mode: 'pin' | 'password';
+    userName?: string;
+  }>({ phase: 'idle', mode: 'pin' });
+  const [lastRevealedIdx, setLastRevealedIdx] = useState<number | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
+  const authTimersRef = useRef<number[]>([]);
+
   const admins = usuarios.filter(u => u.rol === 'admin');
   const employees = usuarios.filter(u => u.rol === 'empleado');
 
@@ -89,23 +100,62 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     const creds = getSupabaseCredentials();
     setSupaUrlInput(creds.url);
     setSupaKeyInput(creds.key);
+    return () => {
+      if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+      authTimersRef.current.forEach(id => window.clearTimeout(id));
+      authTimersRef.current = [];
+    };
   }, []);
+
+  const waitRemainingMs = (startedAt: number, minMs: number) => {
+    const remaining = Math.max(0, minMs - (Date.now() - startedAt));
+    if (remaining <= 0) return Promise.resolve();
+    return new Promise<void>(resolve => {
+      const id = window.setTimeout(resolve, remaining);
+      authTimersRef.current.push(id);
+    });
+  };
+
+  const finishLoginWithAnimation = async (
+    userId: string,
+    resolvedUser: Usuario,
+    mode: 'pin' | 'password',
+    verifyStartedAt: number,
+    onPersistSession: () => void
+  ) => {
+    await waitRemainingMs(verifyStartedAt, 900);
+    onPersistSession();
+    setAuthOverlay({
+      phase: 'verified',
+      mode,
+      userName: resolvedUser.nombre
+    });
+    const timerId = window.setTimeout(() => {
+      setIsLoggingIn(false);
+      onLogin(userId, resolvedUser);
+    }, 1050);
+    authTimersRef.current.push(timerId);
+  };
 
   // Login de Administrador con Supabase auth + Fallback a perfiles
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (authOverlay.phase !== 'idle') return;
     setError('');
     setSuccessMsg('');
     setIsLoggingIn(true);
+    const verifyStartedAt = Date.now();
+    setAuthOverlay({ phase: 'verifying', mode: 'password' });
 
     const cleanEmail = adminEmail.trim().toLowerCase();
     const cleanPass = adminPassword.trim();
+    let succeeded = false;
 
     try {
       // 1. Intentar con Supabase Auth si el cliente está configurado
       const client = getSupabaseClient();
       if (client) {
-        const { data: authData, error: authError } = await client.auth.signInWithPassword({
+        const { data: authData } = await client.auth.signInWithPassword({
           email: cleanEmail,
           password: cleanPass
         });
@@ -122,14 +172,15 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             email: adminProfile.email || cleanEmail,
             rol: 'admin'
           };
-          setIsLoggingIn(false);
-          const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre, id: resolvedAdmin.id };
-          (window as any).sesionActual = sesion;
-          try {
-            localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-            localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
-          } catch (e) {}
-          onLogin(resolvedAdmin.id, resolvedAdmin);
+          succeeded = true;
+          await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
+            const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre, id: resolvedAdmin.id };
+            (window as any).sesionActual = sesion;
+            try {
+              localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
+              localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
+            } catch (e) {}
+          });
           return;
         }
       }
@@ -142,36 +193,44 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
 
       if (adminMatch) {
         const resolvedAdmin: Usuario = { ...adminMatch, rol: 'admin' };
-        setIsLoggingIn(false);
-        const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
-        (window as any).sesionActual = sesion;
-        try {
-          localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-          localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
-        } catch (e) {}
-        onLogin(resolvedAdmin.id, resolvedAdmin);
+        succeeded = true;
+        await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
+          const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
+          (window as any).sesionActual = sesion;
+          try {
+            localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
+            localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
+          } catch (e) {}
+        });
         return;
       }
 
       if ((cleanEmail === 'carlos@coccolefit.com' || cleanEmail === 'admin@coccolefit.com' || cleanEmail === 'mariana.silva@coccolefit.com') && cleanPass === 'admin123') {
         const defaultAdmin = admins[0] || { id: 'usr-admin', nombre: 'Administrador', email: cleanEmail, rol: 'admin' as const, pin: '' };
         const resolvedAdmin: Usuario = { ...defaultAdmin, rol: 'admin' };
-        setIsLoggingIn(false);
-        const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
-        (window as any).sesionActual = sesion;
-        try {
-          localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-          localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
-        } catch (e) {}
-        onLogin(resolvedAdmin.id, resolvedAdmin);
+        succeeded = true;
+        await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
+          const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
+          (window as any).sesionActual = sesion;
+          try {
+            localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
+            localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
+          } catch (e) {}
+        });
         return;
       }
 
+      await waitRemainingMs(verifyStartedAt, 420);
+      setAuthOverlay({ phase: 'idle', mode: 'password' });
       setError('Credenciales de Administrador incorrectas. Verifica tu correo y contraseña.');
     } catch (err: any) {
+      await waitRemainingMs(verifyStartedAt, 420);
+      setAuthOverlay({ phase: 'idle', mode: 'password' });
       setError(err?.message || 'Error durante la autenticación.');
     } finally {
-      setIsLoggingIn(false);
+      if (!succeeded) {
+        setIsLoggingIn(false);
+      }
     }
   };
 
@@ -225,34 +284,56 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
 
   // Manejo de clicks en el Teclado Numérico (Pin Pad)
   const handleKeyPress = (digit: string) => {
+    if (authOverlay.phase !== 'idle' || isLoggingIn) return;
     setError('');
     if (enteredPin.length < 4) {
       const newPin = enteredPin + digit;
+      const typedIdx = newPin.length - 1;
       setEnteredPin(newPin);
+      setLastRevealedIdx(typedIdx);
+
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+      }
+      revealTimerRef.current = window.setTimeout(() => {
+        setLastRevealedIdx(null);
+      }, 220);
 
       // Auto-validación al completar 4 dígitos
       if (newPin.length === 4) {
-        validateEmployeePin(newPin);
+        const triggerId = window.setTimeout(() => {
+          setLastRevealedIdx(null);
+          validateEmployeePin(newPin);
+        }, 160);
+        authTimersRef.current.push(triggerId);
       }
     }
   };
 
   const handleKeyDelete = () => {
+    if (authOverlay.phase !== 'idle' || isLoggingIn) return;
     setError('');
+    setLastRevealedIdx(null);
     setEnteredPin(prev => prev.slice(0, -1));
   };
 
   const handleKeyClear = () => {
+    if (authOverlay.phase !== 'idle' || isLoggingIn) return;
     setError('');
+    setLastRevealedIdx(null);
     setEnteredPin('');
   };
 
   // Validación de PIN mediante consulta en tiempo real a Supabase (profiles)
   const validateEmployeePin = async (pinToTest: string) => {
+    if (authOverlay.phase !== 'idle') return;
     setIsLoggingIn(true);
     setError('');
+    const verifyStartedAt = Date.now();
+    setAuthOverlay({ phase: 'verifying', mode: 'pin' });
 
     const pinLimpio = String(pinToTest || '').trim();
+    let succeeded = false;
 
     try {
       let fallbackErrorFromSupabase: string | null = null;
@@ -261,37 +342,41 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         const result = await validatePinInSupabase(pinLimpio, selectedEmpId || undefined);
 
         if (result.success && result.user) {
-          setIsLoggingIn(false);
-          const empNombre = result.user.nombre || pinLimpio;
-          const resolvedRol = result.user.rol || 'empleado';
-          (window as any).sesionActual = { rol: resolvedRol, nombre: empNombre, id: result.user.id };
-          try {
-            localStorage.setItem('coccole_sesion', JSON.stringify((window as any).sesionActual));
-            localStorage.setItem('coccole_active_user_role', result.user.id);
-          } catch (e) {}
-          if (resolvedRol !== 'admin' && typeof (window as any).inicializarSesionProgresoEmpleadoSeguro === 'function') {
-            (window as any).inicializarSesionProgresoEmpleadoSeguro(empNombre);
-          }
-          if (typeof (window as any).activarSuscripcionTiempoRealSegura === 'function') {
-            (window as any).activarSuscripcionTiempoRealSegura();
-          }
-          onLogin(result.user.id, result.user);
+          const matchedUser = result.user;
+          succeeded = true;
+          await finishLoginWithAnimation(matchedUser.id, matchedUser, 'pin', verifyStartedAt, () => {
+            const empNombre = matchedUser.nombre || pinLimpio;
+            const resolvedRol = matchedUser.rol || 'empleado';
+            (window as any).sesionActual = { rol: resolvedRol, nombre: empNombre, id: matchedUser.id };
+            try {
+              localStorage.setItem('coccole_sesion', JSON.stringify((window as any).sesionActual));
+              localStorage.setItem('coccole_active_user_role', matchedUser.id);
+            } catch (e) {}
+            if (resolvedRol !== 'admin' && typeof (window as any).inicializarSesionProgresoEmpleadoSeguro === 'function') {
+              (window as any).inicializarSesionProgresoEmpleadoSeguro(empNombre);
+            }
+            if (typeof (window as any).activarSuscripcionTiempoRealSegura === 'function') {
+              (window as any).activarSuscripcionTiempoRealSegura();
+            }
+          });
           return;
         }
 
         // Si el servidor respondió con rechazo real de PIN (sin error de permiso ni de red), detener aquí
         if (!result.isPermissionError && !result.isConnectionError) {
+          await waitRemainingMs(verifyStartedAt, 420);
+          setAuthOverlay({ phase: 'idle', mode: 'pin' });
           setError(result.error || 'PIN o contraseña incorrectos en el servidor.');
           setEnteredPin('');
-          setIsLoggingIn(false);
           return;
         }
 
         // Si hubo error de permiso 42501 o de conexión, permitimos fallback al respaldo local si existen colaboradores cargados
         if (employees.length === 0) {
+          await waitRemainingMs(verifyStartedAt, 420);
+          setAuthOverlay({ phase: 'idle', mode: 'pin' });
           setError(result.error || 'Error de conexión al validar PIN en el servidor.');
           setEnteredPin('');
-          setIsLoggingIn(false);
           return;
         }
         fallbackErrorFromSupabase = result.error || null;
@@ -303,16 +388,19 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         const emp = employees.find(e => e.id === selectedEmpId);
         const empPin = String(emp?.pin ?? '').trim();
         if (emp && (empPin === pinLimpio || (!empPin && pinLimpio === '1234'))) {
-          setIsLoggingIn(false);
-          const sesion = { rol: 'empleado', nombre: emp.nombre, id: emp.id };
-          (window as any).sesionActual = sesion;
-          try {
-            localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-            localStorage.setItem('coccole_active_user_role', emp.id);
-          } catch (e) {}
-          onLogin(emp.id, emp);
+          succeeded = true;
+          await finishLoginWithAnimation(emp.id, emp, 'pin', verifyStartedAt, () => {
+            const sesion = { rol: 'empleado', nombre: emp.nombre, id: emp.id };
+            (window as any).sesionActual = sesion;
+            try {
+              localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
+              localStorage.setItem('coccole_active_user_role', emp.id);
+            } catch (e) {}
+          });
           return;
         } else {
+          await waitRemainingMs(verifyStartedAt, 420);
+          setAuthOverlay({ phase: 'idle', mode: 'pin' });
           setError('PIN incorrecto para el colaborador seleccionado.');
           setEnteredPin('');
         }
@@ -322,26 +410,33 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
           return empPin === pinLimpio || (!empPin && pinLimpio === '1234');
         });
         if (empMatch) {
-          setIsLoggingIn(false);
-          const sesion = { rol: 'empleado', nombre: empMatch.nombre, id: empMatch.id };
-          (window as any).sesionActual = sesion;
-          try {
-            localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-            localStorage.setItem('coccole_active_user_role', empMatch.id);
-          } catch (e) {}
-          onLogin(empMatch.id, empMatch);
+          succeeded = true;
+          await finishLoginWithAnimation(empMatch.id, empMatch, 'pin', verifyStartedAt, () => {
+            const sesion = { rol: 'empleado', nombre: empMatch.nombre, id: empMatch.id };
+            (window as any).sesionActual = sesion;
+            try {
+              localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
+              localStorage.setItem('coccole_active_user_role', empMatch.id);
+            } catch (e) {}
+          });
           return;
         } else {
+          await waitRemainingMs(verifyStartedAt, 420);
+          setAuthOverlay({ phase: 'idle', mode: 'pin' });
           setError('PIN no encontrado');
           setEnteredPin('');
         }
       }
     } catch (err: any) {
       console.error('Excepción al validar PIN:', err);
+      await waitRemainingMs(verifyStartedAt, 420);
+      setAuthOverlay({ phase: 'idle', mode: 'pin' });
       setError('Error al validar PIN en el servidor');
       setEnteredPin('');
     } finally {
-      setIsLoggingIn(false);
+      if (!succeeded) {
+        setIsLoggingIn(false);
+      }
     }
   };
 
@@ -560,24 +655,19 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
 
   return (
     <div className="w-full min-h-screen bg-[#FFFDF6] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 sm:p-8 border border-[#E2E8F0] relative">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 sm:p-8 border border-[#E2E8F0] relative overflow-hidden">
+        {authOverlay.phase !== 'idle' && (
+          <AuthVerificationOverlay
+            phase={authOverlay.phase}
+            mode={authOverlay.mode}
+            userName={authOverlay.userName}
+          />
+        )}
         
         {/* Cabecera / Identidad Coccole Fit */}
         <div className="flex flex-col items-center mb-6">
           <Logo size="xl" className="mb-1" />
           <h1 className="sr-only">COCCOLE FIT — Placer sin culpa</h1>
-
-          {/* Badge de Estado Supabase DB */}
-          <div className="mt-3 flex items-center gap-2">
-            <span className={`inline-block w-2 h-2 rounded-full ${isSupabaseConfigured() ? 'bg-emerald-500' : 'bg-amber-400'}`} />
-            <button
-              type="button"
-              onClick={handleOpenSupabaseModal}
-              className="text-[10px] font-bold text-slate-500 hover:text-[#4B9CD3] transition-colors cursor-pointer underline"
-            >
-              {isSupabaseConfigured() ? 'Supabase Conectado (Auditar / Configurar)' : 'Configurar Conexión Supabase'}
-            </button>
-          </div>
         </div>
 
         {/* Modalidad de Acceso (Administrador vs Personal PIN) */}
@@ -813,16 +903,24 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
               <div className="flex justify-center gap-3 mb-2">
                 {[0, 1, 2, 3].map((idx) => {
                   const hasDigit = enteredPin.length > idx;
+                  const isActiveSlot = enteredPin.length === idx && authOverlay.phase === 'idle';
+                  const showPlainDigit = hasDigit && lastRevealedIdx === idx;
                   return (
                     <div
                       key={idx}
-                      className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center font-black text-xl transition-all ${
+                      className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center font-bold text-xl transition-all duration-150 ${
                         hasDigit
                           ? 'border-[#4B9CD3] bg-[#EBF5FB] text-[#4B9CD3] shadow-xs scale-105'
-                          : 'border-[#E2E8F0] bg-white text-slate-300'
+                          : isActiveSlot
+                            ? 'border-[#4B9CD3] bg-white text-[#4B9CD3]'
+                            : 'border-[#E2E8F0] bg-white text-slate-300'
                       }`}
                     >
-                      {hasDigit ? '•' : ''}
+                      {showPlainDigit ? (
+                        <span className="text-base font-bold">{enteredPin[idx]}</span>
+                      ) : hasDigit ? (
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#4B9CD3]" />
+                      ) : null}
                     </div>
                   );
                 })}
@@ -915,7 +1013,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
       {/* MODAL DE RECUPERACIÓN / RESTABLECIMIENTO DE PIN */}
       {showForgotModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF6] border-2 border-[#4B9CD3] rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 text-[#2C3E50] relative">
+          <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-md w-full p-6 space-y-4 text-slate-900 relative">
             <button
               type="button"
               onClick={() => setShowForgotModal(false)}
@@ -1114,7 +1212,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
       {/* MODAL DEDICADO DE RECUPERACIÓN / DESBLOQUEO ADMINISTRADOR */}
       {showAdminForgotModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF6] border-2 border-[#4B9CD3] rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 text-[#2C3E50] relative">
+          <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-md w-full p-6 space-y-4 text-slate-900 relative">
             <button
               type="button"
               onClick={() => setShowAdminForgotModal(false)}
@@ -1245,7 +1343,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
       )}
       {showSupabaseModal && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF6] border-2 border-[#4B9CD3] rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-4 text-[#2C3E50] relative max-h-[90vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200/80 rounded-3xl shadow-[0_20px_50px_rgba(15,23,42,0.18)] max-w-xl w-full p-6 space-y-4 text-slate-900 relative max-h-[90vh] overflow-y-auto">
             <button
               type="button"
               onClick={() => setShowSupabaseModal(false)}
