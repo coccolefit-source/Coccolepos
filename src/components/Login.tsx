@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Usuario } from '../types';
 import { Logo } from './Logo';
 import { AuthVerificationOverlay } from './AuthVerificationOverlay';
+import { consumeMidnightLogoutNotice, markSessionDateForToday } from '../utils/sessionExpiration';
 import { 
   getSupabaseClient, 
   isSupabaseConfigured, 
@@ -82,6 +83,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
   // Errores
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [midnightNotice, setMidnightNotice] = useState('');
 
   // Animación de verificación (4 píldoras girando -> Sello "Acceso verificado")
   const [authOverlay, setAuthOverlay] = useState<{
@@ -100,6 +102,10 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     const creds = getSupabaseCredentials();
     setSupaUrlInput(creds.url);
     setSupaKeyInput(creds.key);
+    const notice = consumeMidnightLogoutNotice();
+    if (notice) {
+      setMidnightNotice(notice);
+    }
     return () => {
       if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
       authTimersRef.current.forEach(id => window.clearTimeout(id));
@@ -124,6 +130,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     onPersistSession: () => void
   ) => {
     await waitRemainingMs(verifyStartedAt, 900);
+    markSessionDateForToday();
     onPersistSession();
     setAuthOverlay({
       phase: 'verified',
@@ -701,6 +708,12 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         )}
 
         {/* Mensajes de Alerta/Error */}
+        {midnightNotice && !error && !successMsg && (
+          <div className="mb-4 p-3 bg-sky-50 border border-sky-200 text-sky-800 text-xs font-semibold rounded-xl text-center animate-in fade-in">
+            {midnightNotice}
+          </div>
+        )}
+
         {error && (
           <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 text-xs font-bold rounded-xl text-center animate-in fade-in">
             {error}

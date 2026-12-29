@@ -5,6 +5,7 @@ import {
   COCCOLE_WORD_PATHS,
   FIT_WORD_PATHS
 } from '../data/coccoleLogoPaths';
+import { purgeSessionIfExpired } from '../utils/sessionExpiration';
 
 interface NeonPalette {
   core: string;
@@ -186,6 +187,7 @@ function getActivePalette(): NeonPalette {
 function hasStoredLoggedInSession(): boolean {
   try {
     if (typeof window === 'undefined') return false;
+    if (purgeSessionIfExpired()) return false;
     const savedRole = window.localStorage.getItem('coccole_active_user_role');
     if (
       savedRole &&

@@ -85,6 +85,15 @@ import {
 import { getGlobalMetrics } from './utils/metrics';
 import { useDevice } from './hooks/useDevice';
 import { getColombiaIsoTimestamp, getColombiaTimeString } from './utils/dateColombia';
+import {
+  clearStoredSessionKeys,
+  getCurrentSessionDayKey,
+  getMsUntilNextMidnight,
+  markSessionDateForToday,
+  MIDNIGHT_LOGOUT_NOTICE_KEY,
+  purgeSessionIfExpired,
+  SESSION_DATE_KEY
+} from './utils/sessionExpiration';
 import { getInitialsAvatar } from './utils/avatar';
 import { showErrorToast, showWarningToast, confirmDialog } from './utils/feedback';
 import {
@@ -98,6 +107,7 @@ import {
 
 // Servicios de Supabase
 import {
+  getSupabaseClient,
   isSupabaseConfigured,
   fetchPublicStaffListFromSupabase,
   fetchProfilesFromSupabase,
@@ -357,6 +367,7 @@ export default function App() {
   const readStoredSession = (): { id: string; rol: 'admin' | 'empleado'; nombre: string } | null => {
     try {
       if (typeof window === 'undefined') return null;
+      if (purgeSessionIfExpired()) return null;
       const sesionStr = localStorage.getItem('coccole_sesion');
       if (sesionStr) {
         const parsed = JSON.parse(sesionStr);
@@ -390,6 +401,7 @@ export default function App() {
   const [activeUserRole, setActiveUserRole] = useState<string | null>(() => {
     try {
       if (typeof window !== 'undefined') {
+        if (purgeSessionIfExpired()) return null;
         const savedRole = localStorage.getItem('coccole_active_user_role');
         if (savedRole) return savedRole;
 
@@ -1025,6 +1037,8 @@ export default function App() {
     if (activeUserRole) {
       try {
         localStorage.setItem('coccole_active_user_role', activeUserRole);
+        const existingDate = localStorage.getItem(SESSION_DATE_KEY) || getCurrentSessionDayKey();
+        localStorage.setItem(SESSION_DATE_KEY, existingDate);
         const user = state.usuarios.find(u => u.id === activeUserRole);
         const stored = readStoredSession();
         const preservedRol: 'admin' | 'empleado' =
@@ -1040,24 +1054,80 @@ export default function App() {
           (activeSession?.id === activeUserRole ? activeSession.nombre : undefined) ||
           (stored?.id === activeUserRole ? stored.nombre : undefined) ||
           (preservedRol === 'admin' ? 'Administrador' : 'Colaborador');
-        const sesion = { rol: preservedRol, nombre, id: activeUserRole };
+        const sesion = { rol: preservedRol, nombre, id: activeUserRole, sessionDate: existingDate };
         localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
         (window as any).sesionActual = sesion;
         setActiveSession(prev =>
           prev && prev.id === sesion.id && prev.rol === sesion.rol && prev.nombre === sesion.nombre
             ? prev
-            : sesion
+            : { id: sesion.id, rol: sesion.rol, nombre: sesion.nombre }
         );
       } catch (e) {}
     } else {
       try {
-        localStorage.removeItem('coccole_active_user_role');
-        localStorage.removeItem('coccole_sesion');
-        (window as any).sesionActual = { rol: null, nombre: null };
+        clearStoredSessionKeys();
         setActiveSession(null);
       } catch (e) {}
     }
   }, [activeUserRole, state.usuarios]);
+
+   // Cierre de sesión automático diario a las 12:00 a. m. (hora Colombia)
+  useEffect(() => {
+    if (!activeUserRole) return;
+
+    const executeMidnightLogout = () => {
+      clearStoredSessionKeys();
+      try {
+        window.sessionStorage?.setItem(
+          MIDNIGHT_LOGOUT_NOTICE_KEY,
+          'Tu sesión se cerró automáticamente a las 12:00 a. m. Vuelve a ingresar para continuar.'
+        );
+      } catch {}
+      try {
+        const client = getSupabaseClient();
+        if (client) {
+          client.auth.signOut().catch(() => {});
+        }
+      } catch {}
+      setActiveSession(null);
+      setActiveUserRole(null);
+    };
+
+    const checkIfExpired = () => {
+      if (purgeSessionIfExpired()) {
+        executeMidnightLogout();
+      }
+    };
+
+    // Verificación inmediata al montar
+    checkIfExpired();
+
+    // Temporizador exacto hasta las 12:00 a. m.
+    const msUntilMidnight = getMsUntilNextMidnight();
+    const midnightTimer = window.setTimeout(() => {
+      executeMidnightLogout();
+    }, msUntilMidnight);
+
+    // Respaldo periódico cada 30s + verificación al volver de reposo o cambiar de pestaña
+    const periodicCheck = window.setInterval(checkIfExpired, 30_000);
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkIfExpired();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', checkIfExpired);
+    window.addEventListener('pageshow', checkIfExpired);
+
+    return () => {
+      window.clearTimeout(midnightTimer);
+      window.clearInterval(periodicCheck);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', checkIfExpired);
+      window.removeEventListener('pageshow', checkIfExpired);
+    };
+  }, [activeUserRole]);
 
    // Cargar tareas actualizadas de Supabase al cambiar de rol/usuario
   useEffect(() => {
@@ -1159,12 +1229,13 @@ export default function App() {
       email: resolvedRol === 'admin' ? 'admin@coccolefit.com' : '',
       pin: ''
     };
+    const sessionDate = markSessionDateForToday();
     const nextSession = { id: userId, rol: resolvedRol, nombre: resolvedNombre };
 
     try {
-      localStorage.setItem('coccole_sesion', JSON.stringify(nextSession));
+      localStorage.setItem('coccole_sesion', JSON.stringify({ ...nextSession, sessionDate }));
       localStorage.setItem('coccole_active_user_role', userId);
-      (window as any).sesionActual = nextSession;
+      (window as any).sesionActual = { ...nextSession, sessionDate };
     } catch (e) {}
 
     setActiveSession(nextSession);
@@ -2858,11 +2929,7 @@ export default function App() {
                     if (typeof (window as any).cerrarSesion === 'function') {
                       (window as any).cerrarSesion();
                     } else {
-                      if ((window as any).sesionActual) {
-                        (window as any).sesionActual = { rol: null, nombre: null };
-                      }
-                      localStorage.removeItem('coccole_sesion');
-                      localStorage.removeItem('coccole_active_user_role');
+                      clearStoredSessionKeys();
                       setActiveSession(null);
                       setActiveUserRole(null);
                       window.location.reload();

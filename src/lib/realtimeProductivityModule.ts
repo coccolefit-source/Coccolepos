@@ -247,6 +247,7 @@ import { getSupabaseClient, DEFAULT_TASKS_24_TEMPLATES, generarLoteTareasPredete
       if (typeof localStorage !== 'undefined') {
         localStorage.removeItem('coccole_sesion');
         localStorage.removeItem('coccole_active_user_role');
+        localStorage.removeItem('coccole_session_date');
       }
 
       // Forzar reinicio limpio
