@@ -618,6 +618,7 @@ export default function AdminDashboard({
   const [pinModalNewPin, setPinModalNewPin] = useState('');
   const [pinModalAdminPin, setPinModalAdminPin] = useState('');
   const [pinModalError, setPinModalError] = useState('');
+  const [pinModalSuccess, setPinModalSuccess] = useState('');
   const [isUpdatingPin, setIsUpdatingPin] = useState(false);
 
   const handleGenerateRandomPin = () => {
@@ -2427,35 +2428,64 @@ export default function AdminDashboard({
     setPinModalNewPin('');
     setPinModalAdminPin('');
     setPinModalError('');
+    setPinModalSuccess('');
   };
 
   const handleSubmitChangePinModal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pinModalEmp) return;
 
-    const cleanNewPin = pinModalNewPin.trim();
-    const cleanAdminPin = pinModalAdminPin.trim();
+    const cleanNewPin = String(pinModalNewPin).trim();
+    const cleanAdminPin = String(pinModalAdminPin).trim();
     if (!/^\d{4}$/.test(cleanNewPin)) {
       setPinModalError('El nuevo PIN del colaborador debe tener 4 dígitos numéricos.');
+      setPinModalSuccess('');
       return;
     }
     if (!/^\d{4}$/.test(cleanAdminPin)) {
       setPinModalError('Ingresa tu PIN de administrador actual (4 dígitos).');
+      setPinModalSuccess('');
+      return;
+    }
+
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setPinModalError('No hay conexión con Supabase.');
+      setPinModalSuccess('');
       return;
     }
 
     setIsUpdatingPin(true);
     setPinModalError('');
+    setPinModalSuccess('');
     try {
-      const ok = await actualizarPinEnSupabase(pinModalEmp.id, cleanNewPin, cleanAdminPin);
-      if (ok) {
-        setPinModalEmp(null);
+      const { data, error } = await supabase.rpc('update_user_pin', {
+        p_target_user_id: String(pinModalEmp.id),
+        p_new_pin: String(pinModalNewPin).trim(),
+        p_admin_pin: String(pinModalAdminPin).trim()
+      });
+
+      if (error) {
+        setPinModalError(error.message);
+        return;
+      }
+
+      const result = Array.isArray(data) ? data[0] : data;
+      if (result && result.success === false) {
+        setPinModalError(result.error || 'No se pudo actualizar el PIN.');
+        return;
+      }
+
+      if (result && result.success === true) {
         setPinModalNewPin('');
         setPinModalAdminPin('');
-        showSuccessToast('PIN actualizado correctamente.');
+        setPinModalSuccess('PIN actualizado');
+        showSuccessToast('PIN actualizado');
       } else {
-        setPinModalError('No se pudo actualizar el PIN. Verifica tu PIN de administrador.');
+        setPinModalError(result?.error || 'No se pudo actualizar el PIN.');
       }
+    } catch (err: any) {
+      setPinModalError(err?.message || 'Error al actualizar el PIN.');
     } finally {
       setIsUpdatingPin(false);
     }
@@ -9769,6 +9799,7 @@ export default function AdminDashboard({
                     onChange={(e) => {
                       setPinModalNewPin(e.target.value.replace(/\D/g, '').slice(0, 4));
                       setPinModalError('');
+                      setPinModalSuccess('');
                     }}
                     className="w-32 text-center font-mono font-extrabold tracking-widest text-sm px-3 py-2.5 border border-[#E2E8F0] rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#4B9CD3]"
                     required
@@ -9778,6 +9809,7 @@ export default function AdminDashboard({
                     onClick={() => {
                       setPinModalNewPin(Math.floor(1000 + Math.random() * 9000).toString());
                       setPinModalError('');
+                      setPinModalSuccess('');
                     }}
                     className="flex-1 bg-[#EBF5FB] hover:bg-[#D6EAF8] text-[#4B9CD3] border border-[#AED6F1] text-xs font-bold px-3 py-2.5 rounded-xl transition-colors cursor-pointer"
                   >
@@ -9799,6 +9831,7 @@ export default function AdminDashboard({
                   onChange={(e) => {
                     setPinModalAdminPin(e.target.value.replace(/\D/g, '').slice(0, 4));
                     setPinModalError('');
+                    setPinModalSuccess('');
                   }}
                   className="w-full font-mono font-extrabold tracking-widest text-sm px-3 py-2.5 border border-[#E2E8F0] rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#4B9CD3]"
                   required
@@ -9811,6 +9844,12 @@ export default function AdminDashboard({
               {pinModalError && (
                 <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
                   {pinModalError}
+                </div>
+              )}
+
+              {pinModalSuccess && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+                  {pinModalSuccess}
                 </div>
               )}
 
