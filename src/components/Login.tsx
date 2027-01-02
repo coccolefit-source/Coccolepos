@@ -285,7 +285,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     setEnteredPin('');
   };
 
-  // Validación de PIN mediante consulta en tiempo real a Supabase (profiles)
+  // Validación de PIN mediante sesión anónima de Supabase + RPC start_employee_session
   const validateEmployeePin = async (pinToTest: string) => {
     if (authOverlay.phase !== 'idle') return;
     setIsLoggingIn(true);
@@ -297,87 +297,42 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     let succeeded = false;
 
     try {
-      if (isSupabaseConfigured()) {
-        const usuarioElegido = selectedEmpId ? employees.find(e => e.id === selectedEmpId) : null;
-        const result = await validatePinInSupabase(pinLimpio, usuarioElegido?.id ?? null);
+      const usuarioElegido = selectedEmpId
+        ? usuarios.find(u => u.id === selectedEmpId) ?? null
+        : null;
+      const targetUserId = usuarioElegido?.id ?? (selectedEmpId ? selectedEmpId : null);
+      const result = await validatePinInSupabase(pinLimpio, targetUserId);
 
-        if (result.success && result.user) {
-          const matchedUser = result.user;
-          succeeded = true;
-          await finishLoginWithAnimation(matchedUser.id, matchedUser, 'pin', verifyStartedAt, () => {
-            const empNombre = matchedUser.nombre || pinLimpio;
-            const resolvedRol = matchedUser.rol || 'empleado';
-            (window as any).sesionActual = { rol: resolvedRol, nombre: empNombre, id: matchedUser.id };
-            try {
-              localStorage.setItem('coccole_sesion', JSON.stringify((window as any).sesionActual));
-              localStorage.setItem('coccole_active_user_role', matchedUser.id);
-            } catch (e) {}
-            if (resolvedRol !== 'admin' && typeof (window as any).inicializarSesionProgresoEmpleadoSeguro === 'function') {
-              (window as any).inicializarSesionProgresoEmpleadoSeguro(empNombre);
-            }
-            if (typeof (window as any).activarSuscripcionTiempoRealSegura === 'function') {
-              (window as any).activarSuscripcionTiempoRealSegura();
-            }
-          });
-          return;
-        }
-
-        await waitRemainingMs(verifyStartedAt, 420);
-        setAuthOverlay({ phase: 'idle', mode: 'pin' });
-        setError(result.error || 'PIN incorrecto');
-        setEnteredPin('');
+      if (result.success && result.user) {
+        const matchedUser = result.user;
+        succeeded = true;
+        await finishLoginWithAnimation(matchedUser.id, matchedUser, 'pin', verifyStartedAt, () => {
+          const empNombre = matchedUser.nombre || pinLimpio;
+          const resolvedRol = matchedUser.rol || 'empleado';
+          (window as any).sesionActual = { rol: resolvedRol, nombre: empNombre, id: matchedUser.id };
+          try {
+            localStorage.setItem('coccole_sesion', JSON.stringify((window as any).sesionActual));
+            localStorage.setItem('coccole_active_user_role', matchedUser.id);
+          } catch (e) {}
+          if (resolvedRol !== 'admin' && typeof (window as any).inicializarSesionProgresoEmpleadoSeguro === 'function') {
+            (window as any).inicializarSesionProgresoEmpleadoSeguro(empNombre);
+          }
+          if (typeof (window as any).activarSuscripcionTiempoRealSegura === 'function') {
+            (window as any).activarSuscripcionTiempoRealSegura();
+          }
+        });
         return;
       }
 
-      // Validación local únicamente cuando Supabase no está configurado
-      if (selectedEmpId) {
-        const emp = employees.find(e => e.id === selectedEmpId);
-        const empPin = String(emp?.pin ?? '').trim();
-        if (emp && (empPin === pinLimpio || (!empPin && pinLimpio === '1234'))) {
-          succeeded = true;
-          await finishLoginWithAnimation(emp.id, emp, 'pin', verifyStartedAt, () => {
-            const sesion = { rol: 'empleado', nombre: emp.nombre, id: emp.id };
-            (window as any).sesionActual = sesion;
-            try {
-              localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-              localStorage.setItem('coccole_active_user_role', emp.id);
-            } catch (e) {}
-          });
-          return;
-        } else {
-          await waitRemainingMs(verifyStartedAt, 420);
-          setAuthOverlay({ phase: 'idle', mode: 'pin' });
-          setError('PIN incorrecto');
-          setEnteredPin('');
-        }
-      } else {
-        const empMatch = employees.find(e => {
-          const empPin = String(e.pin ?? '').trim();
-          return empPin === pinLimpio || (!empPin && pinLimpio === '1234');
-        });
-        if (empMatch) {
-          succeeded = true;
-          await finishLoginWithAnimation(empMatch.id, empMatch, 'pin', verifyStartedAt, () => {
-            const sesion = { rol: 'empleado', nombre: empMatch.nombre, id: empMatch.id };
-            (window as any).sesionActual = sesion;
-            try {
-              localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-              localStorage.setItem('coccole_active_user_role', empMatch.id);
-            } catch (e) {}
-          });
-          return;
-        } else {
-          await waitRemainingMs(verifyStartedAt, 420);
-          setAuthOverlay({ phase: 'idle', mode: 'pin' });
-          setError('PIN incorrecto');
-          setEnteredPin('');
-        }
-      }
+      await waitRemainingMs(verifyStartedAt, 420);
+      setAuthOverlay({ phase: 'idle', mode: 'pin' });
+      setError(result.error || 'PIN incorrecto');
+      setEnteredPin('');
     } catch (err: any) {
       console.error('Excepción al validar PIN:', err);
       await waitRemainingMs(verifyStartedAt, 420);
       setAuthOverlay({ phase: 'idle', mode: 'pin' });
-      setError('Error al validar PIN en el servidor');
+      setError(err?.message || 'Error al validar PIN en el servidor');
       setEnteredPin('');
     } finally {
       if (!succeeded) {

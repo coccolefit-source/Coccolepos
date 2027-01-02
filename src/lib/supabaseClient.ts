@@ -1189,7 +1189,7 @@ export async function ensureSupabaseAnonymousSession(
     if (sessionErr) {
       console.warn('Error al consultar sesión actual de Supabase:', sessionErr.message);
     }
-    if (sessionData?.session) {
+    if (sessionData?.session?.access_token) {
       return { ok: true };
     }
 
