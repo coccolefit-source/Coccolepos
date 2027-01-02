@@ -3,10 +3,12 @@ import { Usuario } from '../types';
 import { Logo } from './Logo';
 import { AuthVerificationOverlay } from './AuthVerificationOverlay';
 import { consumeMidnightLogoutNotice, markSessionDateForToday } from '../utils/sessionExpiration';
+import { formatAreaLabel } from '../utils/metrics';
 import { 
   getSupabaseClient, 
   isSupabaseConfigured, 
   validatePinInSupabase, 
+  validateAdminLoginInSupabase,
   upsertProfileInSupabase,
   updatePinInSupabase,
   resetPinWithMasterKeyInSupabase,
@@ -144,7 +146,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     authTimersRef.current.push(timerId);
   };
 
-  // Login de Administrador con Supabase auth + Fallback a perfiles
+  // Login de Administrador con sesión anónima de Supabase + RPC start_admin_session
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (authOverlay.phase !== 'idle') return;
@@ -159,65 +161,17 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     let succeeded = false;
 
     try {
-      // 1. Intentar con Supabase Auth si el cliente está configurado
-      const client = getSupabaseClient();
-      if (client) {
-        const { data: authData } = await client.auth.signInWithPassword({
-          email: cleanEmail,
-          password: cleanPass
-        });
+      const result = await validateAdminLoginInSupabase(cleanEmail, cleanPass);
 
-        if (authData?.user) {
-          // Buscar perfil coincidente en Supabase o en usuarios locales
-          const adminProfile = usuarios.find(u => u.email?.toLowerCase() === cleanEmail || u.id === authData.user.id) 
-            || admins[0] 
-            || { id: authData.user.id, nombre: 'Administrador', email: cleanEmail, rol: 'admin' as const, pin: '' };
-          const resolvedAdmin: Usuario = {
-            ...adminProfile,
-            id: adminProfile.id,
-            nombre: adminProfile.nombre || 'Administrador',
-            email: adminProfile.email || cleanEmail,
-            rol: 'admin'
+      if (result.success && result.user) {
+        const resolvedAdmin: Usuario = result.user;
+        succeeded = true;
+        await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
+          const sesion = {
+            rol: resolvedAdmin.rol || 'admin',
+            nombre: resolvedAdmin.nombre || 'Administrador',
+            id: resolvedAdmin.id
           };
-          succeeded = true;
-          await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
-            const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre, id: resolvedAdmin.id };
-            (window as any).sesionActual = sesion;
-            try {
-              localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-              localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
-            } catch (e) {}
-          });
-          return;
-        }
-      }
-
-      // 2. Fallback a credenciales en la lista local de usuarios
-      const adminMatch = admins.find(a => 
-        a.email?.toLowerCase() === cleanEmail && 
-        (a.password ? a.password === cleanPass : cleanPass === 'admin123')
-      );
-
-      if (adminMatch) {
-        const resolvedAdmin: Usuario = { ...adminMatch, rol: 'admin' };
-        succeeded = true;
-        await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
-          const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
-          (window as any).sesionActual = sesion;
-          try {
-            localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
-            localStorage.setItem('coccole_active_user_role', resolvedAdmin.id);
-          } catch (e) {}
-        });
-        return;
-      }
-
-      if ((cleanEmail === 'carlos@coccolefit.com' || cleanEmail === 'admin@coccolefit.com' || cleanEmail === 'mariana.silva@coccolefit.com') && cleanPass === 'admin123') {
-        const defaultAdmin = admins[0] || { id: 'usr-admin', nombre: 'Administrador', email: cleanEmail, rol: 'admin' as const, pin: '' };
-        const resolvedAdmin: Usuario = { ...defaultAdmin, rol: 'admin' };
-        succeeded = true;
-        await finishLoginWithAnimation(resolvedAdmin.id, resolvedAdmin, 'password', verifyStartedAt, () => {
-          const sesion = { rol: 'admin', nombre: resolvedAdmin.nombre || 'Administrador', id: resolvedAdmin.id };
           (window as any).sesionActual = sesion;
           try {
             localStorage.setItem('coccole_sesion', JSON.stringify(sesion));
@@ -229,11 +183,11 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
 
       await waitRemainingMs(verifyStartedAt, 420);
       setAuthOverlay({ phase: 'idle', mode: 'password' });
-      setError('Credenciales de Administrador incorrectas. Verifica tu correo y contraseña.');
+      setError('Correo o clave incorrectos');
     } catch (err: any) {
       await waitRemainingMs(verifyStartedAt, 420);
       setAuthOverlay({ phase: 'idle', mode: 'password' });
-      setError(err?.message || 'Error durante la autenticación.');
+      setError('Correo o clave incorrectos');
     } finally {
       if (!succeeded) {
         setIsLoggingIn(false);
@@ -343,10 +297,9 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
     let succeeded = false;
 
     try {
-      let fallbackErrorFromSupabase: string | null = null;
       if (isSupabaseConfigured()) {
-        // Consultar a la nube en tiempo real cuando la tabla profiles tiene permisos
-        const result = await validatePinInSupabase(pinLimpio, selectedEmpId || undefined);
+        const usuarioElegido = selectedEmpId ? employees.find(e => e.id === selectedEmpId) : null;
+        const result = await validatePinInSupabase(pinLimpio, usuarioElegido?.id ?? null);
 
         if (result.success && result.user) {
           const matchedUser = result.user;
@@ -369,28 +322,14 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
           return;
         }
 
-        // Si el servidor respondió con rechazo real de PIN (sin error de permiso ni de red), detener aquí
-        if (!result.isPermissionError && !result.isConnectionError) {
-          await waitRemainingMs(verifyStartedAt, 420);
-          setAuthOverlay({ phase: 'idle', mode: 'pin' });
-          setError(result.error || 'PIN o contraseña incorrectos en el servidor.');
-          setEnteredPin('');
-          return;
-        }
-
-        // Si hubo error de permiso 42501 o de conexión, permitimos fallback al respaldo local si existen colaboradores cargados
-        if (employees.length === 0) {
-          await waitRemainingMs(verifyStartedAt, 420);
-          setAuthOverlay({ phase: 'idle', mode: 'pin' });
-          setError(result.error || 'Error de conexión al validar PIN en el servidor.');
-          setEnteredPin('');
-          return;
-        }
-        fallbackErrorFromSupabase = result.error || null;
+        await waitRemainingMs(verifyStartedAt, 420);
+        setAuthOverlay({ phase: 'idle', mode: 'pin' });
+        setError(result.error || 'PIN incorrecto');
+        setEnteredPin('');
+        return;
       }
 
-      // Validación local (cuando Supabase no está configurado o profiles devuelve 42501/error de red)
-      void fallbackErrorFromSupabase;
+      // Validación local únicamente cuando Supabase no está configurado
       if (selectedEmpId) {
         const emp = employees.find(e => e.id === selectedEmpId);
         const empPin = String(emp?.pin ?? '').trim();
@@ -408,7 +347,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         } else {
           await waitRemainingMs(verifyStartedAt, 420);
           setAuthOverlay({ phase: 'idle', mode: 'pin' });
-          setError('PIN incorrecto para el colaborador seleccionado.');
+          setError('PIN incorrecto');
           setEnteredPin('');
         }
       } else {
@@ -430,7 +369,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
         } else {
           await waitRemainingMs(verifyStartedAt, 420);
           setAuthOverlay({ phase: 'idle', mode: 'pin' });
-          setError('PIN no encontrado');
+          setError('PIN incorrecto');
           setEnteredPin('');
         }
       }
@@ -661,8 +600,8 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#FFFDF6] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 sm:p-8 border border-[#E2E8F0] relative overflow-hidden">
+    <div className="w-full min-h-screen bg-[#F7F9FB] flex items-center justify-center p-4">
+      <div className="bg-white rounded-[8px] w-full max-w-md p-6 sm:p-8 border border-[#E2E8F0] relative overflow-hidden">
         {authOverlay.phase !== 'idle' && (
           <AuthVerificationOverlay
             phase={authOverlay.phase}
@@ -679,11 +618,13 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
 
         {/* Modalidad de Acceso (Administrador vs Personal PIN) */}
         {view !== 'register_admin' && (
-          <div className="flex bg-[#EBF5FB] p-1 rounded-xl mb-6 border border-[#AED6F1]/50">
+          <div className="flex border-b border-[#E2E8F0] mb-6 gap-6">
             <button
               type="button"
-              className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
-                view === 'admin' ? 'bg-[#4B9CD3] text-white shadow-xs' : 'text-[#2C3E50] hover:bg-white/50'
+              className={`flex-1 pb-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer text-center ${
+                view === 'admin'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
               onClick={() => {
                 setView('admin');
@@ -694,8 +635,10 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             </button>
             <button
               type="button"
-              className={`flex-1 py-2.5 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
-                view === 'empleado' ? 'bg-[#4B9CD3] text-white shadow-xs' : 'text-[#2C3E50] hover:bg-white/50'
+              className={`flex-1 pb-2.5 text-sm font-semibold border-b-2 transition-colors cursor-pointer text-center ${
+                view === 'empleado'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
               onClick={() => {
                 setView('empleado');
@@ -901,7 +844,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
                 <option value="">Ingreso Directo por PIN (Cualquier usuario)</option>
                 {employees.map(emp => (
                   <option key={emp.id} value={emp.id}>
-                    {emp.nombre} ({emp.area_preferida || 'Personal'})
+                    {emp.nombre} ({formatAreaLabel(emp.area_preferida)})
                   </option>
                 ))}
               </select>
@@ -941,13 +884,13 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             </div>
 
             {/* Teclado Numérico (Pin Pad) */}
-            <div className="grid grid-cols-3 gap-2 bg-[#FFFDF6] p-3 rounded-2xl border border-[#E2E8F0]">
+            <div className="grid grid-cols-3 gap-2">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
                 <button
                   key={digit}
                   type="button"
                   onClick={() => handleKeyPress(digit)}
-                  className="py-3 bg-white hover:bg-[#EBF5FB] active:bg-[#4B9CD3] active:text-white border border-[#E2E8F0] text-[#2C3E50] font-black text-lg rounded-xl transition-all cursor-pointer shadow-xs text-center select-none"
+                  className="py-3 bg-white hover:bg-slate-50 active:bg-[#4B9CD3] active:text-white border border-[#E2E8F0] text-[#2C3E50] font-bold text-lg rounded-[6px] transition-colors cursor-pointer text-center select-none"
                 >
                   {digit}
                 </button>
@@ -956,7 +899,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
               <button
                 type="button"
                 onClick={handleKeyDelete}
-                className="py-3 bg-[#FFFDF6] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 font-bold text-xs rounded-xl transition-all cursor-pointer text-center select-none"
+                className="py-3 bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-600 font-semibold text-xs rounded-[6px] transition-colors cursor-pointer text-center select-none"
               >
                 Borrar
               </button>
@@ -964,7 +907,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
               <button
                 type="button"
                 onClick={() => handleKeyPress('0')}
-                className="py-3 bg-white hover:bg-[#EBF5FB] active:bg-[#4B9CD3] active:text-white border border-[#E2E8F0] text-[#2C3E50] font-black text-lg rounded-xl transition-all cursor-pointer shadow-xs text-center select-none"
+                className="py-3 bg-white hover:bg-slate-50 active:bg-[#4B9CD3] active:text-white border border-[#E2E8F0] text-[#2C3E50] font-bold text-lg rounded-[6px] transition-colors cursor-pointer text-center select-none"
               >
                 0
               </button>
@@ -972,7 +915,7 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
               <button
                 type="button"
                 onClick={handleKeyClear}
-                className="py-3 bg-[#FFFDF6] hover:bg-slate-100 border border-[#E2E8F0] text-slate-600 font-bold text-xs rounded-xl transition-all cursor-pointer text-center select-none"
+                className="py-3 bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-600 font-semibold text-xs rounded-[6px] transition-colors cursor-pointer text-center select-none"
               >
                 Limpiar
               </button>
@@ -1048,11 +991,13 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             </div>
 
             {/* Selector de Modalidad */}
-            <div className="flex bg-[#EBF5FB] p-1 rounded-xl border border-[#AED6F1]/50">
+            <div className="flex border-b border-[#E2E8F0] gap-6">
               <button
                 type="button"
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
-                  forgotMode === 'restablecer' ? 'bg-[#4B9CD3] text-white shadow-xs' : 'text-[#2C3E50] hover:bg-white/50'
+                className={`flex-1 pb-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer text-center ${
+                  forgotMode === 'restablecer'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
                 onClick={() => {
                   setForgotMode('restablecer');
@@ -1064,8 +1009,10 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
               </button>
               <button
                 type="button"
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer text-center ${
-                  forgotMode === 'notificar' ? 'bg-[#4B9CD3] text-white shadow-xs' : 'text-[#2C3E50] hover:bg-white/50'
+                className={`flex-1 pb-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer text-center ${
+                  forgotMode === 'notificar'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
                 onClick={() => {
                   setForgotMode('notificar');
@@ -1078,13 +1025,13 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
             </div>
 
             {forgotError && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-600 text-xs font-bold rounded-xl text-center">
+              <div className="p-3 bg-red-50 border border-red-200 text-red-600 text-xs font-bold rounded-[6px] text-center">
                 {forgotError}
               </div>
             )}
 
             {forgotSuccess && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl text-center">
+              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-[6px] text-center">
                 {forgotSuccess}
               </div>
             )}
@@ -1099,13 +1046,13 @@ export default function Login({ usuarios, onLogin, onCreateAdmin, onRequestPinRe
                   <select
                     value={forgotEmpId}
                     onChange={(e) => setForgotEmpId(e.target.value)}
-                    className="w-full text-xs px-3.5 py-2 border border-[#E2E8F0] rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#4B9CD3] bg-white text-[#2C3E50] font-bold"
+                    className="w-full text-xs px-3.5 py-2 border border-[#E2E8F0] rounded-[6px] focus:outline-hidden focus:ring-2 focus:ring-[#4B9CD3] bg-white text-[#2C3E50] font-bold"
                     required
                   >
                     <option value="">Selecciona el usuario...</option>
                     {usuarios.map(u => (
                       <option key={u.id} value={u.id}>
-                        {u.nombre} ({u.rol === 'admin' ? 'Administrador' : u.area_preferida || 'Personal'})
+                        {u.nombre} ({u.rol === 'admin' ? 'Administrador' : formatAreaLabel(u.area_preferida)})
                       </option>
                     ))}
                   </select>

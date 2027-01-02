@@ -367,18 +367,36 @@ export const getGlobalMetrics = (
   };
 };
 
+const copCurrencyFormatter = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+});
+
 /**
- * Formatea cantidades numéricas a formato de moneda con separador de miles y dos decimales.
+ * Formatea cantidades numéricas en pesos colombianos sin decimales y con punto de miles.
  * Ejemplos:
- * 55800 -> "$55,800.00"
- * 74700 -> "$74,700.00"
- * 0 -> "$0.00"
+ * 335100 -> "$335.100"
+ * 0 -> "$0"
  */
 export const formatMoney = (amount: number | string | null | undefined): string => {
   const num = typeof amount === 'number' ? amount : (amount ? parseFloat(String(amount)) : 0);
-  if (isNaN(num)) return '$0.00';
-  const isNegative = num < 0;
-  const absVal = Math.abs(num);
-  const formatted = absVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return (isNegative ? '-$' : '$') + formatted;
+  if (isNaN(num)) return '$0';
+  return copCurrencyFormatter.format(Math.round(num)).replace(/\$\s+/g, '$');
+};
+
+/**
+ * Convierte el área de trabajo a un texto corto y limpio sin emojis (Caja, Cocina, Empaque, Limpieza).
+ */
+export const formatAreaLabel = (area?: string | null): string => {
+  if (!area) return 'Cocina';
+  const normalized = String(area)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .trim();
+  const lower = normalized.toLowerCase();
+  if (lower.includes('caja') || lower.includes('atención') || lower.includes('atencion')) return 'Caja';
+  if (lower.includes('cocina') || lower.includes('preparación') || lower.includes('preparacion')) return 'Cocina';
+  if (lower.includes('empaque') || lower.includes('despacho')) return 'Empaque';
+  if (lower.includes('limpieza') || lower.includes('aseo')) return 'Limpieza';
+  return normalized || 'Cocina';
 };

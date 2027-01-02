@@ -148,7 +148,21 @@ input[type="date"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tintas de lectura limpias y aireadas (modo claro) */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: #E2E8F0;
+  }
+
+  html.dark *,
+  html.dark ::before,
+  html.dark ::after {
+    border-color: #2A3044;
+  }
+}
+
+/* Tintas de lectura limpias (modo claro) */
 html:not(.dark) [class~="text-[#2C3E50]"] {
   color: #111827;
 }
@@ -158,20 +172,40 @@ html:not(.dark) [class~="text-gray-500"] {
   color: #64748B;
 }
 
-/* Tarjetas principales suaves y elevadas en toda la app */
-html:not(.dark) div[class~="bg-white"][class~="rounded-xl"][class~="border-[#E2E8F0]"],
-html:not(.dark) section[class~="bg-white"][class~="rounded-xl"][class~="border-[#E2E8F0]"] {
-  border-radius: 22px;
-  border-color: rgba(15, 23, 42, 0.075);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+/* Tarjetas principales: fondo blanco, borde 1px gris claro, radio 8px, sin sombras */
+div[class~="bg-white"][class~="rounded-xl"],
+div[class~="bg-white"][class~="rounded-2xl"],
+div[class~="bg-white"][class~="rounded-[24px]"],
+section[class~="bg-white"][class~="rounded-xl"],
+section[class~="bg-white"][class~="rounded-2xl"] {
+  border-radius: 8px;
 }
 
-/* Unificar tarjetas crema heredadas (#FFFDF6) al lenguaje blanco limpio y aireado */
+html:not(.dark) div[class~="bg-white"][class~="border"],
+html:not(.dark) div[class~="bg-white"][class~="border-[#E2E8F0]"],
+html:not(.dark) div[class~="bg-white"][class~="border-slate-200"],
+html:not(.dark) div[class~="bg-white"][class~="border-slate-200/80"],
+html:not(.dark) section[class~="bg-white"][class~="border-[#E2E8F0]"] {
+  border-color: #E2E8F0;
+}
+
+/* Quitar sombras en bloques, tarjetas y tablas (conservar en menús, popovers, toasts y modales) */
+[class~="shadow-xs"],
+[class~="shadow-2xs"],
+[class~="shadow-3xs"],
+[class~="shadow-sm"] {
+  box-shadow: none !important;
+}
+
+/* Unificar tarjetas crema heredadas (#FFFDF6) al lenguaje blanco limpio */
 html:not(.dark) [class~="bg-[#FFFDF6]"],
 html:not(.dark) [class~="bg-[#FFFDF6]/45"],
-html:not(.dark) [class~="bg-[#FFFDF6]/30"] {
+html:not(.dark) [class~="bg-[#FFFDF6]/30"],
+html:not(.dark) [class~="bg-[#FFFDF6]/20"],
+html:not(.dark) [class~="bg-[#FFFDF6]/40"],
+html:not(.dark) [class~="bg-[#FFFDF6]/60"] {
   background-color: #FFFFFF;
-  border-color: rgba(15, 23, 42, 0.08);
+  border-color: #E2E8F0;
 }
 
 /* Suavizar micro-etiquetas gritonas en mayúsculas con tracking excesivo */
@@ -182,10 +216,8 @@ html:not(.dark) [class~="bg-[#FFFDF6]/30"] {
   font-weight: 500;
 }
 
-/* Suavizar bordes excesivamente gruesos (2px) en tarjetas y modales */
-[class~="border-2"][class~="rounded-2xl"],
-[class~="border-2"][class~="rounded-3xl"],
-[class~="border-2"][class~="rounded-xl"] {
+/* Quitar bordes gruesos (2px) en tarjetas, campos y contenedores */
+[class~="border-2"] {
   border-width: 1px;
 }
 
@@ -195,25 +227,19 @@ html:not(.dark) [class~="bg-[#FFFDF6]/30"] {
 }
 
 /* ============================================================================
-   BOTONES Y CONTROLES ESTILO APPLE OS (iOS / macOS HIG)
+   BOTONES Y CAMPOS (RADIO 6PX, SIN SOMBRAS, LIMPIOS Y TÁCTILES)
    ============================================================================ */
 
 button {
   font-family: var(--apple-font-sans);
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   transition:
-    transform 140ms cubic-bezier(0.25, 0.1, 0.25, 1),
-    background-color 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
-    border-color 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
-    color 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
-    box-shadow 160ms cubic-bezier(0.25, 0.1, 0.25, 1),
-    opacity 160ms cubic-bezier(0.25, 0.1, 0.25, 1);
-}
-
-button:active:not(:disabled) {
-  transform: scale(0.968);
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
 }
 
 button:focus-visible,
@@ -221,97 +247,55 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 3px var(--theme-ring);
+  box-shadow: 0 0 0 2px var(--theme-ring);
 }
 
-/* Radio suave tipo squircle de Apple en botones */
-button[class~="rounded-lg"] {
-  border-radius: 11px;
+/* Radio consistente de 6px en botones (sin afectar controles circulares, toggles ni pestañas subrayadas) */
+button:not([class~="rounded-full"]):not([class~="border-b-2"]):not(.eclipse-toggle) {
+  border-radius: 6px;
 }
 
-button[class~="rounded-md"] {
-  border-radius: 9px;
+/* Sin sombras en botones regulares */
+button:not(.eclipse-toggle) {
+  box-shadow: none;
 }
 
-button[class~="rounded-xl"] {
-  border-radius: 14px;
-}
-
-/* Botones primarios rellenos (acabado Apple con brillo superior sutil y sombra suave) */
-button[class~="bg-[#4B9CD3]"],
-button[class~="bg-emerald-600"],
-button[class~="bg-red-500"],
-button[class~="bg-red-600"],
-button[class~="bg-slate-900"] {
-  font-weight: 600;
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.28),
-    0 1px 2px rgba(0, 0, 0, 0.08),
-    0 2px 6px rgba(0, 0, 0, 0.04);
-}
-
-button[class~="bg-[#4B9CD3]"]:hover:not(:disabled),
-button[class~="bg-emerald-600"]:hover:not(:disabled),
-button[class~="bg-red-500"]:hover:not(:disabled),
-button[class~="bg-red-600"]:hover:not(:disabled) {
-  filter: brightness(1.03);
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.32),
-    0 2px 6px rgba(0, 0, 0, 0.1);
-}
-
-/* Botones secundarios y de superficie (estilo botón macOS / iOS Tinted) */
 html:not(.dark) button[class~="bg-white"][class~="border"],
 html:not(.dark) button[class~="border-[#E2E8F0]"] {
-  border-color: rgba(0, 0, 0, 0.1);
-  box-shadow:
-    inset 0 0.5px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(0, 0, 0, 0.04);
+  border-color: #E2E8F0;
 }
 
 html:not(.dark) button[class~="bg-white"][class~="border"]:hover:not(:disabled),
 html:not(.dark) button[class~="border-[#E2E8F0]"]:hover:not(:disabled) {
-  background-color: #F5F5F7;
-  border-color: rgba(0, 0, 0, 0.14);
+  background-color: #F8FAFC;
+  border-color: #CBD5E1;
 }
 
-html:not(.dark) button[class~="bg-slate-100"] {
-  background-color: rgba(118, 118, 128, 0.12);
-}
-
-html:not(.dark) button[class~="bg-slate-100"]:hover:not(:disabled) {
-  background-color: rgba(118, 118, 128, 0.18);
-}
-
-/* Inputs y selects estilo Apple (bordes limpios y radio 10px) */
-input:not([type="checkbox"]):not([type="radio"]),
+/* Inputs, selects y textareas: radio de 6px, borde 1px limpio, sin sombras */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 select,
 textarea {
   font-family: var(--apple-font-sans);
   letter-spacing: -0.008em;
-  border-radius: 10px;
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  border-radius: 6px;
+  box-shadow: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-/* Header translúcido con efecto vidrio Apple (Vibrancy) */
+/* Header limpio con borde inferior 1px */
 html:not(.dark) header[class~="sticky"] {
-  background-color: rgba(255, 255, 255, 0.84) !important;
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+  background-color: #FFFFFF !important;
+  border-bottom-color: #E2E8F0 !important;
 }
 
 html.dark header[class~="sticky"] {
-  background-color: rgba(23, 26, 38, 0.82) !important;
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
+  background-color: #171A26 !important;
+  border-bottom-color: #2A3044 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button,
-  button:active:not(:disabled) {
+  button {
     transition: none;
-    transform: none;
   }
 }
 
@@ -337,6 +321,7 @@ html[data-theme]:not([data-theme="azul"]) [class~="bg-[#4B9CD3]"] {
 }
 html[data-theme]:not([data-theme="azul"]) [class~="hover:bg-[#3A82B4]"]:hover,
 html[data-theme]:not([data-theme="azul"]) [class~="hover:bg-[#3A85B8]"]:hover,
+html[data-theme]:not([data-theme="azul"]) [class~="hover:bg-[#3A88BE]"]:hover,
 html[data-theme]:not([data-theme="azul"]) [class~="hover:bg-[#4B9CD3]"]:hover {
   background-color: var(--theme-primary-hover) !important;
 }
@@ -444,10 +429,10 @@ html.dark body {
   color: #F5F5F7 !important;
 }
 
-/* Botones secundarios en Apple Dark Mode */
+/* Botones secundarios en modo oscuro sin sombras */
 html.dark button[class~="bg-white"][class~="border"],
 html.dark button[class~="border-[#E2E8F0]"] {
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: none;
 }
 
 /* Superficies principales en modo oscuro */
@@ -499,8 +484,16 @@ html.dark [class~="border-[#AED6F1]"] {
 html.dark [class~="bg-[#4B9CD3]"] {
   background-color: var(--theme-primary) !important;
 }
+html.dark [class~="hover:bg-[#3A82B4]"]:hover,
+html.dark [class~="hover:bg-[#3A85B8]"]:hover,
+html.dark [class~="hover:bg-[#3A88BE]"]:hover {
+  background-color: var(--theme-primary-hover) !important;
+}
 html.dark [class~="text-[#4B9CD3]"] {
   color: var(--theme-primary) !important;
+}
+html.dark [class~="border-[#4B9CD3]"] {
+  border-color: var(--theme-primary) !important;
 }
 html.dark [class~="bg-amber-50"] {
   background-color: rgba(245, 158, 11, 0.14) !important;
@@ -577,8 +570,9 @@ html.dark [class~="border-[#FFFDF6]"] {
   border-color: #2A3044 !important;
 }
 html.dark [class~="divide-slate-100"] > :not(:last-child),
-html.dark [class~="divide-slate-200"] > :not(:last-child) {
-  border-color: #262C3F !important;
+html.dark [class~="divide-slate-200"] > :not(:last-child),
+html.dark [class~="divide-[#E2E8F0]"] > :not(:last-child) {
+  border-color: #2A3044 !important;
 }
 html.dark [class~="bg-slate-200"] {
   background-color: #2A3044 !important;

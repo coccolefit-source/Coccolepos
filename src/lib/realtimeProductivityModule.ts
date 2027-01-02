@@ -3,7 +3,7 @@
 // (Arquitectura Segura y Aislada para Coccole Fit)
 // ==========================================
 
-import { getSupabaseClient, DEFAULT_TASKS_24_TEMPLATES, generarLoteTareasPredeterminadasAutonomas, getLocalDateString, fetchDailyTasksFromSupabase } from './supabaseClient';
+import { getSupabaseClient, DEFAULT_TASKS_24_TEMPLATES, generarLoteTareasPredeterminadasAutonomas, getLocalDateString, fetchDailyTasksFromSupabase, endSupabaseStaffSession } from './supabaseClient';
 
 (function () {
   'use strict';
@@ -223,7 +223,7 @@ import { getSupabaseClient, DEFAULT_TASKS_24_TEMPLATES, generarLoteTareasPredete
   // ==========================================
   // 6. GESTION DE SESIONES Y CERRAR SESION
   // ==========================================
-  const cerrarSesion = () => {
+  const cerrarSesion = async () => {
     try {
       // Limpiar canal de tiempo real si estaba abierto
       if (_canalProgresoSingleton) {
@@ -237,6 +237,9 @@ import { getSupabaseClient, DEFAULT_TASKS_24_TEMPLATES, generarLoteTareasPredete
         }
         _canalProgresoSingleton = null;
       }
+
+      // Cerrar sesión en Supabase (RPC end_employee_session + signOut)
+      await endSupabaseStaffSession();
 
       // Resetear sesion en memoria
       if (typeof window !== 'undefined') {

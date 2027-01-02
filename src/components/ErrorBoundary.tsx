@@ -1,5 +1,6 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react';
 import { AlertTriangle, RotateCcw, RefreshCw } from 'lucide-react';
+import { isModuleLoadError } from '../utils/lazyWithRetry';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -42,6 +43,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleResetModule = () => {
+    if (isModuleLoadError(this.state.errorMessage)) {
+      window.location.reload();
+      return;
+    }
     this.setState({ hasError: false, errorMessage: '' });
   };
 

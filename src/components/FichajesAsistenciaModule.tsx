@@ -33,216 +33,162 @@ export default function FichajesAsistenciaModule({
   };
 
   return (
-    <div className="space-y-6 w-full animate-in fade-in duration-150">
-      {/* 1. Asistencia y Fichaje del Turno (Hoy) */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
-          <div>
-            <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-1.5">
-              <UserCheck className="w-4.5 h-4.5 text-[#4B9CD3]" />
-              Asistencia y Fichaje del Turno (Hoy)
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Estado de ingreso en tiempo real del personal de turno para el día de hoy.
-            </p>
-          </div>
-          <span className="text-xs bg-[#EBF5FB] text-[#4B9CD3] px-2.5 py-1 rounded-md font-bold self-start sm:self-auto">
-            Fecha: {getLocalDateString()}
-          </span>
+    <div className="space-y-5 w-full">
+      {/* 1. Asistencia del turno de hoy */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 pb-3 mb-4 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Asistencia hoy</h3>
+          <span className="text-xs text-slate-500">{getLocalDateString()}</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {empleados.map(emp => {
-            const fichaje = fichajes.find(f => {
-              const fId = f.usuario_id || (f as any).empleado_id;
-              const fNom = ((f as any).empleado_nombre || (f as any).usuario_nombre || '').toLowerCase().trim();
-              const empNom = emp.nombre.toLowerCase().trim();
-              return ((fId && fId === emp.id) || (fNom && fNom === empNom)) && f.fecha === getLocalDateString();
-            });
-            return (
-              <div key={emp.id} className="border border-[#E2E8F0] p-3.5 rounded-xl flex items-center gap-3 bg-[#FFFDF6]/40">
-                <img
-                  src={emp.foto_avatar}
-                  alt={emp.nombre}
-                  className="w-10 h-10 rounded-full object-cover border border-[#E2E8F0]"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="font-bold text-[#2C3E50] text-xs truncate">{emp.nombre}</p>
-                  {fichaje ? (
-                    (() => {
-                      const dur = calcularHorasTurno(fichaje.hora_entrada, fichaje.hora_salida);
-                      return (
-                        <div className="space-y-1 mt-1">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
-                              fichaje.puntual ? 'bg-[#EBF5FB] text-[#4B9CD3]' : 'bg-red-100 text-red-800'
-                            }`}>
-                              {fichaje.puntual ? 'Puntual' : 'Retraso'}
-                            </span>
-                            <span className="text-[10px] text-slate-500 font-semibold">
-                              In: {fichaje.hora_entrada || '--:--'} {fichaje.hora_salida ? `| Out: ${fichaje.hora_salida}` : ''}
-                            </span>
+        {empleados.length === 0 ? (
+          <p className="text-center py-8 text-[14px] text-slate-500">No hay colaboradores registrados.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 gap-x-6 gap-y-4">
+            {empleados.map(emp => {
+              const fichaje = fichajes.find(f => {
+                const fId = f.usuario_id || (f as any).empleado_id;
+                const fNom = String((f as any).empleado_nombre || (f as any).usuario_nombre || '').toLowerCase().trim();
+                const empNom = String(emp.nombre || '').toLowerCase().trim();
+                return ((fId && fId === emp.id) || (fNom && fNom === empNom)) && String(f.fecha || '') === getLocalDateString();
+              });
+              return (
+                <div key={emp.id} className="py-2 flex items-center gap-3 border-b border-slate-100">
+                  <img
+                    src={emp.foto_avatar}
+                    alt={emp.nombre}
+                    className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-slate-900 text-[13px] truncate">{emp.nombre}</p>
+                    {fichaje ? (
+                      (() => {
+                        const dur = calcularHorasTurno(fichaje.hora_entrada, fichaje.hora_salida);
+                        return (
+                          <div className="space-y-0.5 mt-0.5 text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className={fichaje.puntual ? 'text-emerald-600 font-medium' : 'text-red-600 font-medium'}>
+                                {fichaje.puntual ? 'Puntual' : 'Retraso'}
+                              </span>
+                              <span className="text-slate-500">
+                                Entrada: {fichaje.hora_entrada || '--:--'}{fichaje.hora_salida ? ` · Salida: ${fichaje.hora_salida}` : ''}
+                              </span>
+                            </div>
+                            <p className="text-slate-500">
+                              {fichaje.hora_salida ? `Turno: ${dur.textoCorto}` : `En curso: ${dur.textoCorto}`}
+                            </p>
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className={`text-[10px] font-black px-1.5 py-0.2 rounded ${
-                              fichaje.hora_salida 
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                                : 'bg-amber-50 text-amber-700 border border-amber-200 animate-pulse'
-                            }`}>
-                              {fichaje.hora_salida ? `⏱️ Turno: ${dur.textoCorto}` : `⏱️ En curso: ${dur.textoCorto}`}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })()
-                  ) : (
-                    <p className="text-[10px] text-slate-400 mt-1">Sin registrar ingreso hoy</p>
-                  )}
+                        );
+                      })()
+                    ) : (
+                      <p className="text-xs text-slate-400 mt-0.5">Sin ingreso registrado hoy</p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* 2. Registro Completo de Ingresos y Salidas al Administrador */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 mb-4">
-          <div>
-            <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-1.5">
-              <UserCheck className="w-4.5 h-4.5 text-[#4B9CD3]" />
-              Registro de Ingresos y Salidas al Administrador
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Lista histórica y en tiempo real de todas las asistencias, horas de entrada y de salida reportadas por el personal de barra.
-            </p>
-          </div>
-          <span className="text-xs bg-[#EBF5FB] text-[#4B9CD3] px-2.5 py-1 rounded-md font-bold self-start sm:self-auto">
-            Total Registros: {fichajes.length}
+      {/* 2. Historial de ingresos y salidas */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-2 pb-3 mb-4 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Registro de ingresos y salidas</h3>
+          <span className="text-xs text-slate-500">
+            {fichajes.length} {fichajes.length === 1 ? 'registro' : 'registros'}
           </span>
         </div>
 
-        <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-[#FFFDF6] border-b border-[#E2E8F0] text-slate-600 font-bold">
-                <th className="p-3">Empleado</th>
-                <th className="p-3">Fecha</th>
-                <th className="p-3">Hora de Ingreso</th>
-                <th className="p-3">Hora de Salida</th>
-                <th className="p-3">Horas de Turno</th>
-                <th className="p-3">Puntualidad</th>
-                <th className="p-3 text-right">Acción</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0]/40">
-              {fichajes.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
-                    No hay registros de asistencia en este momento. Los ingresos registrados se mostrarán aquí inmediatamente.
-                  </td>
+        <div className="overflow-x-auto">
+          {fichajes.length === 0 ? (
+            <p className="py-10 text-center text-[14px] text-slate-500">
+              No hay registros de asistencia.
+            </p>
+          ) : (
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 text-xs font-medium">
+                  <th className="py-2.5 px-3">Colaborador</th>
+                  <th className="py-2.5 px-3">Fecha</th>
+                  <th className="py-2.5 px-3">Ingreso</th>
+                  <th className="py-2.5 px-3">Salida</th>
+                  <th className="py-2.5 px-3">Duración</th>
+                  <th className="py-2.5 px-3">Puntualidad</th>
+                  <th className="py-2.5 px-3 text-right">Acción</th>
                 </tr>
-              ) : (
-                [...fichajes]
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {[...fichajes]
                   .sort((a, b) => {
-                    const dDiff = b.fecha.localeCompare(a.fecha);
+                    const fechaB = String(b?.fecha || '');
+                    const fechaA = String(a?.fecha || '');
+                    const dDiff = fechaB.localeCompare(fechaA);
                     if (dDiff !== 0) return dDiff;
-                    return (b.hora_entrada || '').localeCompare(a.hora_entrada || '');
+                    return String(b?.hora_entrada || '').localeCompare(String(a?.hora_entrada || ''));
                   })
                   .map(f => {
-                    const empName = (f as any).empleado_nombre || (f as any).usuario_nombre || 'Empleado';
+                    const empName = (f as any).empleado_nombre || (f as any).usuario_nombre || 'Colaborador';
                     const emp = usuarios.find(u => u.id === f.usuario_id || u.id === (f as any).empleado_id) || {
                       id: f.usuario_id || (f as any).empleado_id || 'emp',
                       nombre: empName,
                       foto_avatar: resolveSafeAvatar(undefined, empName)
                     };
                     const dur = calcularHorasTurno(f.hora_entrada, f.hora_salida);
+                    const raw = f.fecha ? String(f.fecha).trim() : '';
+                    let fechaDisplay = raw;
+                    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+                      const [yyyy, mm, dd] = raw.split('-');
+                      fechaDisplay = `${dd}/${mm}/${yyyy}`;
+                    } else if (raw.includes('T')) {
+                      const datePart = raw.split('T')[0];
+                      if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+                        const [yyyy, mm, dd] = datePart.split('-');
+                        fechaDisplay = `${dd}/${mm}/${yyyy}`;
+                      }
+                    } else if (!raw) {
+                      const [yyyy, mm, dd] = getLocalDateString().split('-');
+                      fechaDisplay = `${dd}/${mm}/${yyyy}`;
+                    }
+
                     return (
                       <tr key={f.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-3 flex items-center gap-2.5">
-                          <img
-                            src={resolveSafeAvatar(emp?.foto_avatar, emp?.nombre || empName)}
-                            alt={emp?.nombre}
-                            className="w-7 h-7 rounded-full object-cover border border-[#E2E8F0]"
-                            referrerPolicy="no-referrer"
-                          />
-                          <span className="font-extrabold text-[#2C3E50]">{emp?.nombre || 'Empleado'}</span>
+                        <td className="py-2.5 px-3">
+                          <div className="flex items-center gap-2.5">
+                            <img
+                              src={resolveSafeAvatar(emp?.foto_avatar, emp?.nombre || empName)}
+                              alt={emp?.nombre}
+                              className="w-7 h-7 rounded-full object-cover border border-slate-200"
+                              referrerPolicy="no-referrer"
+                            />
+                            <span className="font-medium text-slate-900">{emp?.nombre || 'Colaborador'}</span>
+                          </div>
                         </td>
-                        <td className="p-3 text-slate-700 font-bold">
-                          {(() => {
-                            const raw = f.fecha ? String(f.fecha).trim() : '';
-                            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-                              const [yyyy, mm, dd] = raw.split('-');
-                              return (
-                                <div className="flex items-center gap-1.5">
-                                  <span className="bg-slate-100 text-slate-700 font-extrabold px-2 py-0.5 rounded text-[11px] border border-slate-200">
-                                    {dd}/{mm}/{yyyy}
-                                  </span>
-                                </div>
-                              );
-                            }
-                            if (raw.includes('T')) {
-                              const datePart = raw.split('T')[0];
-                              if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
-                                const [yyyy, mm, dd] = datePart.split('-');
-                                return (
-                                  <span className="bg-slate-100 text-slate-700 font-extrabold px-2 py-0.5 rounded text-[11px] border border-slate-200">
-                                    {dd}/{mm}/{yyyy}
-                                  </span>
-                                );
-                              }
-                            }
-                            const [yyyy, mm, dd] = getLocalDateString().split('-');
-                            return (
-                              <span className="bg-slate-100 text-slate-700 font-extrabold px-2 py-0.5 rounded text-[11px] border border-slate-200">
-                                {dd}/{mm}/{yyyy}
-                              </span>
-                            );
-                          })()}
+                        <td className="py-2.5 px-3 text-slate-600 tabular-nums">{fechaDisplay}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-900 tabular-nums">
+                          {f.hora_entrada || 'Sin registrar'}
                         </td>
-                        <td className="p-3">
-                          <span className="font-black text-slate-800 bg-sky-50 text-sky-800 px-2.5 py-1 rounded-md border border-sky-200/50">
-                            {f.hora_entrada || 'Sin registrar'}
-                          </span>
-                        </td>
-                        <td className="p-3">
+                        <td className="py-2.5 px-3 tabular-nums">
                           {f.hora_salida ? (
-                            <span className="font-black text-slate-800 bg-red-50 text-red-800 px-2.5 py-1 rounded-md border border-red-200/50">
-                              {f.hora_salida}
-                            </span>
+                            <span className="font-medium text-slate-900">{f.hora_salida}</span>
                           ) : (
-                            <span className="text-[10px] text-orange-600 font-extrabold bg-orange-50 px-2 py-0.5 rounded-md border border-orange-200/50 animate-pulse">
-                              En servicio...
-                            </span>
+                            <span className="text-slate-500">En turno</span>
                           )}
                         </td>
-                        <td className="p-3">
+                        <td className="py-2.5 px-3">
                           {f.hora_entrada ? (
-                            <div className="flex flex-col">
-                              <span className={`font-black text-[11px] px-2 py-0.5 rounded-md inline-block w-fit border ${
-                                f.hora_salida 
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
-                                  : 'bg-amber-50 text-amber-800 border-amber-200 animate-pulse'
-                              }`}>
-                                {dur.textoCorto}
-                              </span>
-                              <span className="text-[9px] text-slate-500 font-semibold mt-0.5">
-                                {f.hora_salida ? `Total: ${dur.texto}` : 'En curso'}
-                              </span>
-                            </div>
+                            <span className="text-slate-700 tabular-nums">{dur.textoCorto}</span>
                           ) : (
                             <span className="text-slate-400">--</span>
                           )}
                         </td>
-                        <td className="p-3">
-                          <span className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider ${
-                            f.puntual ? 'bg-[#EBF5FB] text-[#4B9CD3] border border-[#AED6F1]/50' : 'bg-red-50 text-red-600 border border-red-200/50'
-                          }`}>
+                        <td className="py-2.5 px-3">
+                          <span className={`font-medium ${f.puntual ? 'text-emerald-600' : 'text-red-600'}`}>
                             {f.puntual ? 'Puntual' : 'Retraso'}
                           </span>
                         </td>
-                        <td className="p-3 text-right">
+                        <td className="py-2.5 px-3 text-right">
                           <button
                             type="button"
                             onClick={async () => {
@@ -256,42 +202,41 @@ export default function FichajesAsistenciaModule({
                                 onDeleteFichaje?.(f.id);
                               }
                             }}
-                            className="text-red-500 hover:text-red-700 text-[10px] font-bold underline cursor-pointer font-black"
+                            className="text-red-600 hover:underline text-xs font-medium cursor-pointer"
                           >
                             Eliminar
                           </button>
                         </td>
                       </tr>
                     );
-                  })
-              )}
-            </tbody>
-          </table>
+                  })}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
-      {/* 3. Mesa de Control y Calidad (Fotos de Evidencia) */}
-      <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-        <h3 className="text-base font-bold text-[#2C3E50] mb-4 flex items-center gap-1.5">
-          <CheckCircle className="w-4.5 h-4.5 text-[#4B9CD3]" />
-          Mesa de Control y Calidad (Fotos de Evidencia)
-        </h3>
+      {/* 3. Evidencias fotográficas */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5">
+        <div className="pb-3 mb-4 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Evidencias fotográficas</h3>
+        </div>
 
         {tareas.filter(t => t.requiere_foto && t.estado === 'Completada').length === 0 ? (
-          <p className="text-center py-10 text-slate-400 text-xs">
-            No se han registrado evidencias fotográficas completadas hoy.
+          <p className="text-center py-10 text-[14px] text-slate-500">
+            No hay evidencias fotográficas completadas hoy.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {tareas.filter(t => t.requiere_foto && t.estado === 'Completada').map(t => (
-              <div key={t.id} className="border border-[#E2E8F0] rounded-xl overflow-hidden flex flex-col justify-between bg-white">
-                <div className="relative h-40 bg-[#FFFDF6] flex items-center justify-center overflow-hidden">
+              <div key={t.id} className="border-b border-slate-200 pb-4 flex flex-col justify-between gap-3">
+                <div className="relative h-40 bg-slate-50 rounded-[6px] overflow-hidden border border-slate-200 flex items-center justify-center">
                   {t.foto_url ? (
                     <button
                       type="button"
                       onClick={() => onPreviewPhoto?.(t.foto_url || null)}
                       className="w-full h-full cursor-pointer hover:opacity-90 transition-opacity focus:outline-hidden"
-                      title="Click para ver en tamaño completo"
+                      title="Ver en tamaño completo"
                     >
                       <img
                         src={t.foto_url}
@@ -301,31 +246,19 @@ export default function FichajesAsistenciaModule({
                       />
                     </button>
                   ) : (
-                    <div className="p-4 text-center text-slate-400 text-xs flex flex-col items-center">
-                      <FileText className="w-8 h-8 text-slate-300 mb-1" />
-                      <span>Sin foto cargada (Solo notas registradas)</span>
-                    </div>
+                    <p className="text-[14px] text-slate-500">Sin foto cargada</p>
                   )}
-                  <div className="absolute top-2 left-2 bg-[#2C3E50]/80 backdrop-blur-xs text-white px-2.5 py-1 text-[9px] font-bold rounded-md">
-                    {t.area}
-                  </div>
                 </div>
 
-                <div className="p-4 flex-1 flex flex-col justify-between">
-                  <div>
-                    <p className="text-[10px] text-slate-400">Evidencia de {getEmpleadoNombre(t.asignado_a)}</p>
-                    <h4 className="font-extrabold text-[#2C3E50] text-xs mt-1">{t.titulo}</h4>
-                    <p className="text-[10px] text-slate-600 italic mt-2 border-l-2 border-[#4B9CD3] pl-2 bg-[#EBF5FB]/30 py-1">
-                      "{t.nota_evidencia || 'Sin comentarios adicionales'}"
-                    </p>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span>{getEmpleadoNombre(t.asignado_a)} · {t.area}</span>
+                    <span>{t.hora_fin || '--:--'}</span>
                   </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center">
-                    <span className="text-[10px] text-slate-400 font-semibold">Completada a las {t.hora_fin || '--:--'}</span>
-                    <span className="text-[10px] bg-[#EBF5FB] text-[#4B9CD3] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
-                      ✓ Aprobado
-                    </span>
-                  </div>
+                  <h4 className="font-semibold text-slate-900 text-sm">{t.titulo}</h4>
+                  {t.nota_evidencia && (
+                    <p className="text-xs text-slate-600">{t.nota_evidencia}</p>
+                  )}
                 </div>
               </div>
             ))}

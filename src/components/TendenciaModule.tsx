@@ -203,81 +203,128 @@ export default function TendenciaModule({
   }, [productosCatalogo, productSearchTerm]);
 
   return (
-    <div className="space-y-6 w-full animate-in fade-in duration-300">
-      
-      {/* Alerta de Tendencia Superior y Reloj */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white p-4 rounded-2xl border border-slate-200 shadow-xs gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-sky-50 rounded-xl text-[#4B9CD3] border border-sky-100">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-black text-[#2C3E50]">Tendencias de Rendimiento</h2>
-            <p className="text-xs text-slate-500 font-medium">Desglose detallado mensual y semanal asistido por gráficos vectoriales.</p>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-rose-50 border border-rose-200 rounded-xl">
-            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-            <div className="text-[11px]">
-              <span className="font-bold text-rose-900 block leading-tight">ALERTA DE TENDENCIA</span>
-              <span className="text-rose-700 font-medium">Contraccion Mensual de Mercado</span>
-            </div>
-          </div>
-          <div className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-600 flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-slate-400" />
-            {new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-          </div>
-        </div>
-      </div>
-
-      {/* PANEL PRINCIPAL: REPORTES VISUALES DE NEGOCIO */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
-        
-        {/* Cabecera de Reportes Visuales y Controles */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center pb-5 border-b border-slate-100 gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-[#EBF5FB] text-[#4B9CD3] rounded-xl">
-              <BarChart3 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-black text-[#2C3E50]">Reportes Visuales de Negocio</h3>
-                <span className="text-[10px] font-extrabold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md uppercase tracking-wider">Preview</span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">Explora el comportamiento y tendencias de tus ventas, utilidad neta y cantidades.</p>
-            </div>
+    <div className="space-y-4 w-full">
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6 space-y-5">
+        {/* Cabecera y selector de periodo único arriba */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-slate-900 tracking-tight">Tendencias</h2>
           </div>
 
-          {/* Filtro de Productos y Botones de Agrupación Temporal */}
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+          {/* Selector de periodo rápido (pestañas subrayadas) + rango manual */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="flex items-center gap-4 border-b border-slate-200 overflow-x-auto no-scrollbar">
+              {[
+                { id: '20d' as const, label: '20 días' },
+                { id: '30d' as const, label: '30 días' },
+                { id: 'ytd' as const, label: 'Este año' },
+                { id: 'all' as const, label: 'Todo' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleQuickDateFilter(opt.id)}
+                  className="pb-2 text-[13px] font-medium whitespace-nowrap text-slate-500 hover:text-slate-900 border-b-2 border-transparent hover:border-[#4B9CD3] -mb-px transition-colors cursor-pointer"
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-[6px] bg-white text-xs text-slate-900 focus:outline-hidden focus:border-[#4B9CD3]"
+              />
+              <span>a</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="px-2.5 py-1.5 border border-slate-200 rounded-[6px] bg-white text-xs text-slate-900 focus:outline-hidden focus:border-[#4B9CD3]"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Pestañas de métrica, agrupación y filtro de productos */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-200">
+          <div className="flex items-center gap-6 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'ventas' as const, label: 'Ventas' },
+              { id: 'utilidad' as const, label: 'Utilidad' },
+              { id: 'cantidades' as const, label: 'Cantidades' },
+            ].map((m) => {
+              const active = activeMetric === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setActiveMetric(m.id)}
+                  className={`pb-2.5 text-[13px] whitespace-nowrap transition-colors border-b-2 -mb-[13px] cursor-pointer ${
+                    active
+                      ? 'border-[#4B9CD3] text-[#4B9CD3] font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-4">
+              {[
+                { id: 'semanal' as const, label: 'Semanal' },
+                { id: 'mensual' as const, label: 'Mensual' },
+                { id: 'diario' as const, label: 'Día de semana' },
+              ].map((g) => {
+                const active = groupingType === g.id;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    onClick={() => setGroupingType(g.id)}
+                    className={`pb-1 text-[13px] whitespace-nowrap transition-colors border-b-2 cursor-pointer ${
+                      active
+                        ? 'border-[#4B9CD3] text-[#4B9CD3] font-semibold'
+                        : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                    }`}
+                  >
+                    {g.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Selector Multiproducto Dropdown */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setShowProductDropdown(!showProductDropdown)}
-                className="px-3.5 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 flex items-center gap-2 transition-colors cursor-pointer"
+                className="px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 rounded-[6px] text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <Boxes className="w-3.5 h-3.5 text-[#4B9CD3]" />
                 <span>
                   {selectedProductIds.includes('todos')
                     ? 'Todos los productos'
-                    : `${selectedProductIds.length} producto(s) seleccionado(s)`}
+                    : `${selectedProductIds.length} producto(s)`}
                 </span>
                 <span className="text-slate-400 text-[10px]">▼</span>
               </button>
 
               {showProductDropdown && (
-                <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-xl z-30 p-3 space-y-2">
+                <div className="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-[8px] shadow-xl z-30 p-3 space-y-2">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span className="text-xs font-black text-slate-700 uppercase">Filtrar Productos</span>
+                    <span className="text-xs font-semibold text-slate-700">Filtrar productos</span>
                     <button
                       type="button"
                       onClick={() => setSelectedProductIds(['todos'])}
-                      className="text-[10px] text-[#4B9CD3] font-bold hover:underline"
+                      className="text-xs text-[#4B9CD3] font-medium hover:underline cursor-pointer"
                     >
-                      Seleccionar Todos
+                      Todos
                     </button>
                   </div>
 
@@ -288,15 +335,15 @@ export default function TendenciaModule({
                       placeholder="Buscar producto..."
                       value={productSearchTerm}
                       onChange={(e) => setProductSearchTerm(e.target.value)}
-                      className="w-full text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-lg bg-slate-50"
+                      className="w-full text-xs pl-8 pr-3 py-1.5 border border-slate-200 rounded-[6px] bg-white"
                     />
                   </div>
 
-                  <div className="max-h-48 overflow-y-auto space-y-1 divide-y divide-slate-50">
+                  <div className="max-h-48 overflow-y-auto space-y-0.5 divide-y divide-slate-100">
                     <div
                       onClick={() => toggleProductId('todos')}
-                      className={`p-2 rounded-lg text-xs font-bold flex items-center justify-between cursor-pointer ${
-                        selectedProductIds.includes('todos') ? 'bg-[#EBF5FB] text-[#4B9CD3]' : 'hover:bg-slate-50 text-slate-700'
+                      className={`p-2 rounded-[6px] text-xs font-medium flex items-center justify-between cursor-pointer ${
+                        selectedProductIds.includes('todos') ? 'text-[#4B9CD3] font-semibold' : 'hover:bg-slate-50 text-slate-700'
                       }`}
                     >
                       <span>Todos los productos</span>
@@ -309,13 +356,13 @@ export default function TendenciaModule({
                         <div
                           key={p.id}
                           onClick={() => toggleProductId(p.id)}
-                          className={`p-2 rounded-lg text-xs font-medium flex items-center justify-between cursor-pointer ${
-                            isSelected ? 'bg-sky-50 text-[#4B9CD3] font-bold' : 'hover:bg-slate-50 text-slate-700'
+                          className={`p-2 rounded-[6px] text-xs flex items-center justify-between cursor-pointer ${
+                            isSelected ? 'text-[#4B9CD3] font-semibold' : 'hover:bg-slate-50 text-slate-700 font-medium'
                           }`}
                         >
                           <div>
                             <span className="block">{p.nombre}</span>
-                            <span className="text-[10px] text-slate-400 font-mono">${p.precio.toFixed(2)}</span>
+                            <span className="text-[11px] text-slate-400">{formatMoney(p.precio)}</span>
                           </div>
                           {isSelected && <Check className="w-3.5 h-3.5" />}
                         </div>
@@ -325,191 +372,52 @@ export default function TendenciaModule({
                 </div>
               )}
             </div>
-
-            {/* Agrupación Temporal (Semanal, Mensual, Día Semana) */}
-            <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setGroupingType('semanal')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  groupingType === 'semanal' ? 'bg-white text-[#2C3E50] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Semanal
-              </button>
-              <button
-                type="button"
-                onClick={() => setGroupingType('mensual')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  groupingType === 'mensual' ? 'bg-white text-[#2C3E50] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Mensual
-              </button>
-              <button
-                type="button"
-                onClick={() => setGroupingType('diario')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  groupingType === 'diario' ? 'bg-white text-[#2C3E50] shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Día Semana
-              </button>
-            </div>
           </div>
         </div>
 
-        {/* Fila de Botones Métrica (Ventas, Utilidad, Cantidades) y Filtros de Fecha Rápido */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-slate-50/70 p-4 rounded-xl border border-slate-200/80">
-          
-          {/* Métrica Selector */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveMetric('ventas')}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
-                activeMetric === 'ventas'
-                  ? 'bg-[#4B9CD3] text-white shadow-sm'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <DollarSign className="w-4 h-4" />
-              <span>Ventas</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveMetric('utilidad')}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
-                activeMetric === 'utilidad'
-                  ? 'bg-[#4B9CD3] text-white shadow-sm'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <TrendingUp className="w-4 h-4" />
-              <span>Utilidad</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveMetric('cantidades')}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
-                activeMetric === 'cantidades'
-                  ? 'bg-[#4B9CD3] text-white shadow-sm'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <Boxes className="w-4 h-4" />
-              <span>Cantidades</span>
-            </button>
+        {/* Sumatoria y promedio sin caja interna */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 py-1">
+          <div className="pb-3 sm:pb-0 sm:pr-6">
+            <p className="text-[13px] text-slate-500">
+              {activeMetric === 'ventas'
+                ? 'Total vendido en el periodo'
+                : activeMetric === 'utilidad'
+                  ? 'Utilidad total en el periodo'
+                  : 'Unidades vendidas en el periodo'}
+            </p>
+            <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
+              {activeMetric === 'cantidades'
+                ? `${summaryMetrics.sum.toLocaleString('es-CO')} unidades`
+                : formatMoney(summaryMetrics.sum)}
+            </p>
           </div>
-
-          {/* Rango de Fechas & Botones Rápidos */}
-          <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
-              <span>Filtrar Rango:</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs font-medium"
-              />
-              <span className="text-slate-400">hasta</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white text-xs font-medium"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-black uppercase text-slate-400">Rápido:</span>
-              <button
-                type="button"
-                onClick={() => handleQuickDateFilter('30d')}
-                className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition-colors cursor-pointer"
-              >
-                Últimos 30 días
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDateFilter('20d')}
-                className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition-colors cursor-pointer"
-              >
-                Últimos 20 días
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDateFilter('ytd')}
-                className="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition-colors cursor-pointer"
-              >
-                Este Año
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickDateFilter('all')}
-                className="px-3 py-1 bg-[#4B9CD3] hover:bg-[#3A82B4] text-white rounded-lg text-[11px] font-extrabold transition-colors cursor-pointer shadow-2xs"
-              >
-                Ver Todo
-              </button>
-            </div>
+          <div className="pt-3 sm:pt-0 sm:pl-6">
+            <p className="text-[13px] text-slate-500">Promedio por periodo</p>
+            <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
+              {activeMetric === 'cantidades'
+                ? `${Math.round(summaryMetrics.avg).toLocaleString('es-CO')} unidades`
+                : formatMoney(summaryMetrics.avg)}
+            </p>
           </div>
         </div>
 
-        {/* Tarjeta de Sumatoria y Promedio del Período */}
-        <div className="bg-[#EBF5FB]/50 border border-[#AED6F1] rounded-2xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-3 h-3 rounded-full bg-[#4B9CD3] animate-pulse"></div>
-            <div>
-              <span className="text-xs font-black uppercase tracking-wider text-[#1B4F72]">
-                {activeMetric === 'ventas' ? 'Venta Bruta Histórica' : activeMetric === 'utilidad' ? 'Utilidad Neta Histórica' : 'Cantidad Total Vendida'}
-              </span>
-              <span className="text-xs text-slate-600 font-medium block">Pasa el cursor sobre los puntos del gráfico para ver detalles exactos.</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-6 text-xs">
-            <div>
-              <span className="text-slate-500 font-semibold block text-[10px] uppercase">Promedio del periodo:</span>
-              <span className="text-sm font-black text-[#2C3E50]">
-                {activeMetric === 'cantidades' ? `${Math.round(summaryMetrics.avg).toLocaleString()} uds` : formatMoney(summaryMetrics.avg)}
-              </span>
-            </div>
-            <div className="h-6 w-px bg-sky-200"></div>
-            <div>
-              <span className="text-slate-500 font-semibold block text-[10px] uppercase">
-                {activeMetric === 'cantidades' ? 'Sumatoria de productos:' : 'Sumatoria total:'}
-              </span>
-              <span className="text-sm font-black text-[#4B9CD3]">
-                {activeMetric === 'cantidades' ? `${summaryMetrics.sum.toLocaleString()} uds` : formatMoney(summaryMetrics.sum)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* GRÁFICA VECTORIAL (SVG) */}
-        <div className="w-full bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
+        {/* GRÁFICA VECTORIAL (SVG) directa sin tarjeta anidada ni bordes punteados */}
+        <div className="w-full pt-2">
           {aggregatedData.length === 0 ? (
-            <div className="py-20 text-center space-y-2">
-              <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400">
-                <BarChart3 className="w-6 h-6" />
-              </div>
-              <h4 className="text-sm font-bold text-slate-700">Sin datos para mostrar en este rango</h4>
-              <p className="text-xs text-slate-400">Prueba seleccionando "Ver Todo" o un rango de fechas diferente.</p>
-            </div>
+            <p className="py-12 text-center text-[14px] text-slate-500">
+              No hay datos para este periodo.
+            </p>
           ) : (
             <div className="relative w-full overflow-x-auto">
-              <div className="min-w-[700px] h-[360px] relative flex flex-col justify-between pt-6 pb-8 px-4">
-                
-                {/* Líneas de cuadrícula horizontales de fondo */}
-                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-8 px-4 opacity-40">
+              <div className="min-w-[640px] h-[340px] relative flex flex-col justify-between pt-6 pb-8 px-4">
+                {/* Líneas de cuadrícula horizontales sólidas y sutiles */}
+                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-8 px-4">
                   {[0, 1, 2, 3, 4].map(idx => (
-                    <div key={idx} className="w-full border-b border-dashed border-slate-200"></div>
+                    <div key={idx} className="w-full border-b border-slate-100"></div>
                   ))}
                 </div>
 
-                {/* SVG Gráfico Vectorial con Puntos Interactivos */}
+                {/* SVG Gráfico Vectorial */}
                 {(() => {
                   const values = aggregatedData.map(d => activeMetric === 'ventas' ? d.ventas : activeMetric === 'utilidad' ? d.utilidad : d.cantidades);
                   const maxVal = Math.max(...values, 10);
@@ -527,33 +435,30 @@ export default function TendenciaModule({
 
                   return (
                     <div className="relative w-full h-full">
-                      {/* Líneas SVG */}
                       <svg className="absolute inset-0 w-full h-full overflow-visible" preserveAspectRatio="none">
                         <defs>
                           <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#4B9CD3" stopOpacity="0.25" />
+                            <stop offset="0%" stopColor="#4B9CD3" stopOpacity="0.18" />
                             <stop offset="100%" stopColor="#4B9CD3" stopOpacity="0.0" />
                           </linearGradient>
                         </defs>
 
-                        {/* Área bajo la curva */}
                         <path
                           d={`${pathString} L 100% 100% L 0% 100% Z`}
                           fill="url(#chartGradient)"
                         />
 
-                        {/* Línea principal */}
                         <path
                           d={pathString}
                           fill="none"
                           stroke="#4B9CD3"
-                          strokeWidth="3.5"
+                          strokeWidth="2.5"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         />
                       </svg>
 
-                      {/* Puntos de datos y etiquetas de valores sobre cada punto */}
+                      {/* Puntos de datos y etiquetas con fuente principal */}
                       <div className="absolute inset-0 flex justify-between items-center pointer-events-none px-2">
                         {points.map((p, idx) => (
                           <div
@@ -561,15 +466,13 @@ export default function TendenciaModule({
                             className="absolute transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group pointer-events-auto cursor-pointer"
                             style={{ left: `${p.x}%`, top: `${p.y}%` }}
                           >
-                            {/* Etiqueta de valor exacto sobre el punto */}
-                            <div className="mb-2 opacity-95 group-hover:opacity-100 transition-all transform group-hover:scale-110">
-                              <span className="px-2 py-1 bg-slate-900 text-white text-[10px] font-black rounded-md shadow-md whitespace-nowrap font-mono">
-                                {activeMetric === 'cantidades' ? `${p.val.toLocaleString()} uds` : formatMoney(p.val)}
+                            <div className="mb-1.5">
+                              <span className="px-1.5 py-0.5 bg-white border border-slate-200 text-slate-800 text-[11px] font-semibold rounded-[4px] whitespace-nowrap tabular-nums">
+                                {activeMetric === 'cantidades' ? `${p.val.toLocaleString('es-CO')} uds` : formatMoney(p.val)}
                               </span>
                             </div>
 
-                            {/* Círculo indicador */}
-                            <div className="w-4 h-4 rounded-full bg-white border-4 border-[#4B9CD3] shadow-md group-hover:bg-[#4B9CD3] group-hover:scale-125 transition-all"></div>
+                            <div className="w-3 h-3 rounded-full bg-white border-2 border-[#4B9CD3] group-hover:bg-[#4B9CD3] transition-colors"></div>
                           </div>
                         ))}
                       </div>
@@ -577,22 +480,19 @@ export default function TendenciaModule({
                   );
                 })()}
 
-                {/* Eje X: Etiquetas de período en la parte inferior */}
-                <div className="flex justify-between items-center pt-4 border-t border-slate-200 text-[11px] font-bold text-slate-500">
+                {/* Eje X: Etiquetas de período */}
+                <div className="flex justify-between items-center pt-3 border-t border-slate-200 text-xs font-medium text-slate-500">
                   {aggregatedData.map((d, idx) => (
                     <span key={idx} className="text-center truncate px-1">
                       {d.label}
                     </span>
                   ))}
                 </div>
-
               </div>
             </div>
           )}
         </div>
-
       </div>
-
     </div>
   );
 }

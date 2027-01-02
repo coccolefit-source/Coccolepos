@@ -37,7 +37,7 @@ import {
   getResumenPagosVentas
 } from '../types';
 
-import { calculateLeaderboard, getGlobalMetrics, formatMoney } from '../utils/metrics';
+import { calculateLeaderboard, getGlobalMetrics, formatMoney, formatAreaLabel } from '../utils/metrics';
 import { MIN_PURCHASE_FOR_STICKER, calculateLoyaltyAfterSale } from '../utils/loyalty';
 import { calcularTiempoTarea } from '../lib/taskUtils';
 import { compressImage } from '../utils/imageCompressor';
@@ -1694,28 +1694,25 @@ export default function EmployeeWorkspace({
         </div>
       </div>
 
-      {/* BARRA DE MÉTRICAS RÁPIDAS Y FILTRO DE TIEMPO (RESUMEN OPERATIVO DEL LOCAL) */}
-      <div id="worker-kpi-bar" className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-2.5 mb-3">
-          <div>
-            <h3 className="font-extrabold text-xs text-[#4B9CD3] uppercase tracking-wider flex items-center gap-1.5">
-              <TrendingUp className="w-4 h-4 text-[#4B9CD3]" />
-              Resumen Operativo del Local
-            </h3>
-            <p className="text-[10px] text-slate-500">Métricas clave consolidadas en tiempo real</p>
-          </div>
+      {/* EQUIPO HOY Y SELECTOR ÚNICO DE PERIODO */}
+      <div id="worker-kpi-bar" className="bg-white border border-[#E2E8F0] rounded-[8px] p-5">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-[#E2E8F0] pb-3 mb-4">
+          <h3 className="font-bold text-base text-[#2C3E50]">
+            Equipo hoy
+          </h3>
 
-          {/* Selector de Periodo de tiempo global */}
-          <div className="flex bg-[#EBF5FB] p-0.5 rounded-lg border border-[#AED6F1]/70">
+          {/* Selector único de periodo */}
+          <div className="flex items-center gap-5 -mb-3">
             {(['diario', 'semanal', 'mensual'] as const).map((mode) => (
               <button
                 key={mode}
+                type="button"
                 id={`worker-filter-btn-${mode}`}
                 onClick={() => setFiltroGeneral(mode)}
-                className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all capitalize cursor-pointer ${
+                className={`pb-3 text-xs font-semibold capitalize border-b-2 transition-colors cursor-pointer ${
                   filtroGeneral === mode
-                    ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
                 {mode}
@@ -1724,77 +1721,54 @@ export default function EmployeeWorkspace({
           </div>
         </div>
 
-        {/* Grid de KPIs - Compacto grid-cols-4 */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {/* KPI 1: Cumplimiento de tareas */}
-          <div id="kpi-task-completion" className="bg-[#EBF5FB] border border-[#AED6F1] p-3 rounded-lg flex items-center gap-2.5">
-            <div className="p-2 bg-[#4B9CD3] text-white rounded-lg shrink-0">
-              <CheckCircle className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-bold text-[#4B9CD3] uppercase tracking-wider truncate">Cumplimiento Tareas</p>
-              <h3 className="text-lg font-black text-[#2C3E50] leading-none mt-0.5">
-                {porcentajeCumplimientoTareas}%
-              </h3>
-              <p className="text-[9px] text-[#4B9CD3] font-semibold mt-0.5 truncate">
-                {tareasCompletadasCount}/{totalTareasCount} listas
-              </p>
-            </div>
+        {/* KPIs en una sola fila separada por líneas finas */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0]">
+          <div id="kpi-task-completion" className="py-2 sm:py-0 sm:pr-5">
+            <p className="text-[13px] text-slate-500">Cumplimiento de tareas</p>
+            <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+              {porcentajeCumplimientoTareas}%
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {tareasCompletadasCount} de {totalTareasCount} completadas
+            </p>
           </div>
 
-          {/* KPI 2: Ventas Sugeridas */}
-          <div id="kpi-suggested-sales" className="bg-orange-50 border border-orange-100/80 p-3 rounded-lg flex items-center gap-2.5">
-            <div className="p-2 bg-orange-100 text-orange-700 rounded-lg shrink-0">
-              <Sparkles className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-bold text-orange-800 uppercase tracking-wider truncate">Ventas Sugeridas</p>
-              <h3 className="text-lg font-black text-orange-950 leading-none mt-0.5">
-                {metrics.totalVentasSugeridas}
-              </h3>
-              <p className="text-[9px] text-orange-700 font-semibold mt-0.5 truncate">
-                Meta: {metrics.metaVentasAcumulada}
-              </p>
-            </div>
+          <div id="kpi-suggested-sales" className="py-2 sm:py-0 sm:px-5">
+            <p className="text-[13px] text-slate-500">Ventas sugeridas</p>
+            <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+              {metrics.totalVentasSugeridas}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Meta: {metrics.metaVentasAcumulada}
+            </p>
           </div>
 
-          {/* KPI 3: Eficiencia de Tiempo */}
-          <div id="kpi-time-efficiency" className="bg-white border border-[#E2E8F0] p-3 rounded-lg flex items-center gap-2.5 shadow-2xs">
-            <div className="p-2 bg-[#85C1E9] text-white rounded-lg shrink-0">
-              <Clock className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider truncate">Eficiencia Tiempo</p>
-              <h3 className="text-lg font-black text-[#2C3E50] leading-none mt-0.5">
-                {metrics.eficienciaTiempoGlobal}%
-              </h3>
-              <p className="text-[9px] text-[#4B9CD3] font-semibold mt-0.5 truncate">
-                A tiempo
-              </p>
-            </div>
+          <div id="kpi-time-efficiency" className="py-2 sm:py-0 sm:px-5">
+            <p className="text-[13px] text-slate-500">Eficiencia de tiempo</p>
+            <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+              {metrics.eficienciaTiempoGlobal}%
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              A tiempo
+            </p>
           </div>
 
-          {/* KPI 4: Estado Operativo */}
-          <div id="kpi-operational-status" className="bg-[#FFFDF6] border border-[#E2E8F0] p-3 rounded-lg flex items-center gap-2.5">
-            <div className="p-2 bg-[#E2E8F0] text-[#2C3E50] rounded-lg shrink-0">
-              <AlertCircle className="w-4.5 h-4.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider truncate">En Cola de Espera</p>
-              <h3 className="text-lg font-black text-[#2C3E50] leading-none mt-0.5">
-                {metrics.tareasEnProgreso + metrics.tareasPendientes}
-              </h3>
-              <p className="text-[9px] text-slate-600 font-semibold mt-0.5 truncate">
-                {metrics.tareasEnProgreso} act · {metrics.tareasPendientes} pte
-              </p>
-            </div>
+          <div id="kpi-operational-status" className="py-2 sm:py-0 sm:pl-5">
+            <p className="text-[13px] text-slate-500">En cola de espera</p>
+            <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+              {metrics.tareasEnProgreso + metrics.tareasPendientes}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {metrics.tareasEnProgreso > 0
+                ? `${metrics.tareasEnProgreso} en proceso · ${metrics.tareasPendientes} ${metrics.tareasPendientes === 1 ? 'pendiente' : 'pendientes'}`
+                : `${metrics.tareasPendientes} ${metrics.tareasPendientes === 1 ? 'pendiente' : 'pendientes'}`}
+            </p>
           </div>
         </div>
       </div>
 
-      {/* SECUENCIA DE FILAS 100% HORIZONTALES (Full-Width Row Layout) EN LA SESIÓN DE TRABAJADORES */}
+      {/* RANKING DEL EQUIPO */}
       <div className="flex flex-col gap-6 w-full">
-        {/* FILA: Tabla de Posiciones y Ranking (w-full) */}
         <div id="row-leaderboard" className="w-full">
           <Leaderboard
             usuarios={usuarios}
@@ -1803,6 +1777,8 @@ export default function EmployeeWorkspace({
             fichajes={fichajes}
             productos={localProductos}
             filtro={filtroGeneral}
+            onFiltroChange={setFiltroGeneral}
+            hidePeriodSelector={true}
             posVentas={posVentas || ventasRegistradas}
             rankingWeights={rankingWeights}
           />
@@ -2019,57 +1995,53 @@ export default function EmployeeWorkspace({
         <div className="w-full space-y-4">
           
           {/* Navegación de Tabs para Terminal de Empleado */}
-          <div className="flex border border-[#E2E8F0] bg-white p-1 rounded-xl shadow-3xs gap-1 flex-wrap">
+          <div className="flex items-center gap-6 border-b border-[#E2E8F0] overflow-x-auto">
             <button
               type="button"
               onClick={() => setEmployeeTab('tareas')}
-              className={`flex-1 py-2.5 px-2 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 min-w-[120px] ${
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 employeeTab === 'tareas'
-                  ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-[#EBF5FB]/40 hover:text-[#2C3E50]'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span id="tab-mis-tareas-label">Mis Tareas ({tareasCompletadasCount}/{totalTareasCount})</span>
+              <span id="tab-mis-tareas-label">Mis tareas ({tareasCompletadasCount}/{totalTareasCount})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setEmployeeTab('inventario')}
-              className={`flex-1 py-2.5 px-2 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 min-w-[120px] ${
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 employeeTab === 'inventario'
-                  ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-[#EBF5FB]/40 hover:text-[#2C3E50]'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Boxes className="w-4 h-4 shrink-0" />
-              <span>Inventario</span>
+              Inventario
             </button>
             
             <button
               type="button"
               onClick={() => setEmployeeTab('ventas')}
-              className={`flex-1 py-2.5 px-2 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 min-w-[120px] ${
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 employeeTab === 'ventas'
-                  ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-[#EBF5FB]/40 hover:text-[#2C3E50]'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <DollarSign className="w-4 h-4 shrink-0" />
-              <span>Caja / Ventas</span>
+              Caja / Ventas
             </button>
 
             <button
               type="button"
               onClick={() => setEmployeeTab('horarios')}
-              className={`flex-1 py-2.5 px-2 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 min-w-[120px] ${
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 employeeTab === 'horarios'
-                  ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-[#EBF5FB]/40 hover:text-[#2C3E50]'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Calendar className="w-4 h-4 shrink-0" />
-              <span>Ver Turnos</span>
+              Turnos
             </button>
 
             <button
@@ -2081,27 +2053,25 @@ export default function EmployeeWorkspace({
                 const fecha = fechaProgresoHistorial || hoy;
                 cargarProgresoHistorial(fecha);
               }}
-              className={`flex-1 py-2.5 px-2 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 min-w-[120px] ${
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 employeeTab === 'progreso'
-                  ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-[#EBF5FB]/40 hover:text-[#2C3E50]'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <TrendingUp className="w-4 h-4 shrink-0" />
-              <span>Progreso</span>
+              Progreso
             </button>
 
             <button
               type="button"
               onClick={() => setEmployeeTab('gastos')}
-              className={`flex-1 py-2.5 px-2 text-xs font-black rounded-lg transition-all flex items-center justify-center gap-1.5 min-w-[120px] ${
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 employeeTab === 'gastos'
-                  ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-[#EBF5FB]/40 hover:text-[#2C3E50]'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
-              <DollarSign className="w-4 h-4 shrink-0" />
-              <span>Gastos</span>
+              Gastos
             </button>
           </div>
 
@@ -2141,26 +2111,26 @@ export default function EmployeeWorkspace({
               </div>
 
               {/* Tarjeta de Productividad Diaria del Empleado */}
-              <div id="seccion-productividad-empleado" className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 mb-6">
+              <div id="seccion-productividad-empleado" className="pb-5 border-b border-[#E2E8F0] mb-5">
                 <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                    Progreso Diario
+                  <h3 className="text-sm font-bold text-[#2C3E50]">
+                    Progreso diario
                   </h3>
-                  <span id="label-porcentaje-prod" className="text-sm font-extrabold text-blue-600">
+                  <span id="label-porcentaje-prod" className="text-sm font-bold text-[#2C3E50] tabular-nums">
                     {porcentajeCumplimientoTareas}%
                   </span>
                 </div>
                 
                 {/* Barra de progreso visual */}
-                <div className="w-full bg-gray-100 rounded-full h-3 mb-2 overflow-hidden">
+                <div className="w-full bg-slate-200 rounded-full h-2 mb-2 overflow-hidden">
                   <div
                     id="barra-progreso-prod"
-                    className="bg-blue-600 h-3 rounded-full transition-all duration-500"
+                    className="bg-[#4B9CD3] h-2 rounded-full transition-all duration-500"
                     style={{ width: `${porcentajeCumplimientoTareas}%` }}
                   ></div>
                 </div>
                 
-                <p id="label-detalle-prod" className="text-xs text-gray-400 text-right">
+                <p id="label-detalle-prod" className="text-xs text-slate-500 text-right">
                   {tareasCompletadasCount} de {totalTareasCount} tareas completadas {fechaFiltroTareas === hoyFormatted ? 'hoy' : `el ${fechaFiltroTareas}`}
                 </p>
               </div>
@@ -2168,10 +2138,10 @@ export default function EmployeeWorkspace({
               {/* 2. Lista Interactiva de Tareas del Día */}
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-1">
-                  <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Lista Operativa de Tareas de la Jornada</h4>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-[#4B9CD3] font-bold bg-[#EBF5FB] px-2.5 py-0.5 rounded-full">
-                      {empleado.area_preferida || 'Operaciones'}
+                  <h4 className="text-sm font-bold text-[#2C3E50]">Tareas de la jornada</h4>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-500 font-medium">
+                      {formatAreaLabel(empleado.area_preferida)}
                     </span>
                     <button
                       type="button"
@@ -2182,7 +2152,7 @@ export default function EmployeeWorkspace({
                         await actualizarVistaProductividadEmpleado(empleado.nombre, fechaFiltroTareas);
                         await renderizarSeccionProductividadEmpleado(empleado.nombre, fechaFiltroTareas);
                       }}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] px-3 py-1 rounded-lg shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+                      className="bg-[#4B9CD3] hover:bg-[#3A82B4] text-white font-semibold text-xs px-3 py-1.5 rounded-[6px] transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Cerrar día de tareas</span>
@@ -2191,9 +2161,9 @@ export default function EmployeeWorkspace({
                 </div>
 
                 {misTareas.length === 0 ? (
-                  <div className="p-8 text-center text-slate-400 text-xs bg-slate-50 rounded-xl border border-dashed border-slate-200 font-medium">
-                    No tienes tareas de operaciones asignadas para la jornada de hoy.
-                  </div>
+                  <p className="py-6 text-slate-500 text-[14px]">
+                    No tienes tareas asignadas para esta fecha.
+                  </p>
                 ) : (
                   <div className="space-y-2.5">
                     {misTareas.map(t => {
@@ -2841,8 +2811,8 @@ export default function EmployeeWorkspace({
               </div>
 
               {/* MÓDULO DE HISTORIAL TRANSACCIONAL DEL TURNO */}
-              <div className="mt-8 pt-6 border-t border-dashed border-[#E2E8F0]">
-                <div className="w-full rounded-xl border border-[#E2E8F0] bg-white p-5 mb-6 shadow-xs">
+              <div className="mt-6 pt-6 border-t border-[#E2E8F0]">
+                <div className="w-full">
                   {(() => {
                     const todayStr = getLocalDateString();
                     
@@ -2892,47 +2862,42 @@ export default function EmployeeWorkspace({
 
                     return (
                       <div className="space-y-4">
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-[#F1F5F9] gap-3">
-                          <div>
-                            <h4 className="text-xs font-black text-[#2C3E50] uppercase tracking-wider">
-                              Historial Transaccional del Día ({todayStr})
-                            </h4>
-                            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                              Registro en tiempo real de ventas procesadas durante la jornada activa.
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between pb-3 border-b border-[#E2E8F0] gap-3">
+                          <h4 className="text-base font-bold text-[#2C3E50]">
+                            Ventas del día ({todayStr})
+                          </h4>
+                          <div className="flex flex-wrap items-center gap-5">
                             {/* Filtro: Todas vs Mías */}
-                            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[10px] font-bold">
+                            <div className="flex items-center gap-4">
                               <button
                                 type="button"
                                 onClick={() => setFiltroHistorialVentas('todas')}
-                                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                className={`pb-1 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                                   filtroHistorialVentas === 'todas'
-                                    ? 'bg-white text-[#2C3E50] shadow-2xs font-black'
-                                    : 'text-slate-500 hover:text-slate-800'
+                                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                                    : 'border-transparent text-slate-500 hover:text-slate-800'
                                 }`}
                               >
-                                Todas del Día ({allTodaySales.length})
+                                Todas ({allTodaySales.length})
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setFiltroHistorialVentas('mias')}
-                                className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
+                                className={`pb-1 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                                   filtroHistorialVentas === 'mias'
-                                    ? 'bg-white text-[#2C3E50] shadow-2xs font-black'
-                                    : 'text-slate-500 hover:text-slate-800'
+                                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                                    : 'border-transparent text-slate-500 hover:text-slate-800'
                                 }`}
                               >
-                                Mis Ventas ({myTodaySales.length})
+                                Mis ventas ({myTodaySales.length})
                               </button>
                             </div>
 
-                            <div className="text-left sm:text-right bg-[#EBF5FB]/80 border border-[#AED6F1] px-3.5 py-1.5 rounded-lg shadow-2xs">
-                              <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider block">
-                                {filtroHistorialVentas === 'todas' ? 'Total Ventas del Día' : 'Mis Ventas de Hoy'}
+                            <div className="text-left sm:text-right">
+                              <span className="text-xs text-slate-500 block">
+                                {filtroHistorialVentas === 'todas' ? 'Total del día' : 'Mis ventas hoy'}
                               </span>
-                              <span className="text-sm font-black text-[#4B9CD3]">
+                              <span className="text-base font-bold text-[#2C3E50] tabular-nums">
                                 {formatMoney(filtroHistorialVentas === 'todas' ? totalVentasDiaTodos : totalVentasMias)}
                               </span>
                             </div>
@@ -2940,11 +2905,9 @@ export default function EmployeeWorkspace({
                         </div>
 
                         {sortedSales.length === 0 ? (
-                          <div className="py-8 text-center bg-[#F8FAFC] rounded-lg border border-dashed border-[#CBD5E1]">
-                            <p className="text-xs font-medium text-slate-400 italic">
-                              No hay ventas registradas en esta vista para el día de hoy ({todayStr}).
-                            </p>
-                          </div>
+                          <p className="py-6 text-[14px] text-slate-500">
+                            No hay ventas registradas para hoy ({todayStr}).
+                          </p>
                         ) : (
                           <div className="overflow-x-auto">
                             <table className="w-full text-left border-collapse">
@@ -3075,7 +3038,7 @@ export default function EmployeeWorkspace({
               </div>
 
               {/* FORMULARIO DE CUADRE DE CAJA DIARIO (VENTAS DEL DÍA DE TODOS LOS EMPLEADOS) */}
-              <div className="mt-8 pt-6 border-t border-dashed border-[#E2E8F0]">
+              <div className="mt-6 pt-6 border-t border-[#E2E8F0]">
                 {(() => {
                   const todayStr = getLocalDateString();
                   
@@ -4340,16 +4303,16 @@ export default function EmployeeWorkspace({
                     <button
                       type="button"
                       onClick={() => handleSelectMandatoryPayment('Tarjeta Regalo')}
-                      className="w-full py-3.5 px-4 bg-white hover:bg-pink-600 hover:text-white border-2 border-pink-300 hover:border-pink-600 text-pink-700 font-black text-xs rounded-xl transition-all shadow-xs active:scale-98 cursor-pointer text-center"
+                      className="w-full py-3 px-4 bg-white hover:bg-[#4B9CD3] hover:text-white border border-[#E2E8F0] hover:border-[#4B9CD3] text-[#2C3E50] font-semibold text-xs rounded-[6px] transition-colors cursor-pointer text-center"
                     >
-                      🎁 Tarjeta Regalo
+                      Tarjeta Regalo
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSelectMandatoryPayment('Pago Mixto')}
-                      className="w-full py-3.5 px-4 bg-[#EBF5FB] hover:bg-[#4B9CD3] hover:text-white border-2 border-[#4B9CD3] text-[#2C3E50] font-black text-xs rounded-xl transition-all shadow-xs active:scale-98 cursor-pointer text-center"
+                      className="w-full py-3 px-4 bg-white hover:bg-[#4B9CD3] hover:text-white border border-[#4B9CD3] text-[#2C3E50] font-semibold text-xs rounded-[6px] transition-colors cursor-pointer text-center"
                     >
-                      💳+💵 Varios Métodos (Pago Mixto)
+                      Varios métodos (Pago mixto)
                     </button>
                   </div>
                 </div>

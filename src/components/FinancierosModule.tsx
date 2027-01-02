@@ -1158,114 +1158,21 @@ export default function FinancierosModule({
   }, [ventasRegistradas, deckStarTab, deckTrendMetric]);
 
   return (
-    <div className="space-y-6 w-full animate-in fade-in duration-300">
-      
-      {/* Cabecera del Módulo Financiero */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center bg-white p-5 rounded-2xl border border-slate-200 shadow-xs gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-emerald-50 rounded-2xl text-emerald-600 border border-emerald-100">
-            <Wallet className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-base font-black text-[#2C3E50]">Estado Financiero Consolidado (Estado de Resultados)</h2>
-            <p className="text-xs text-slate-500 font-medium">Filtra todo el contenido: KPIs, Flujo de Valor, Equilibrio, Diagnóstico, Tabla y Gráfica.</p>
-          </div>
-        </div>
-
-        {/* Filtros de Rango y Botones Rápidos */}
-        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700">
-            <Calendar className="w-4 h-4 text-[#4B9CD3]" />
-            <span>Desde:</span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-medium cursor-pointer"
-            />
-            <span>Hasta:</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-medium cursor-pointer"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleQuickHoy}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                startDate === getLocalDateString() && endDate === getLocalDateString()
-                  ? 'bg-[#4B9CD3] text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-              title="Filtrar ventas y estado financiero de la jornada de hoy"
-            >
-              <Calendar className="w-3.5 h-3.5" /> Hoy
-            </button>
-            <button
-              type="button"
-              onClick={handleQuickUltimos7Dias}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                startDate === getBogotaDateDaysAgo(7) && endDate === getLocalDateString()
-                  ? 'bg-[#4B9CD3] text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-              title="Filtrar ventas y métricas de los últimos 7 días"
-            >
-              <Clock className="w-3.5 h-3.5" /> Últimos 7 días
-            </button>
-            <button
-              type="button"
-              onClick={handleQuickTodo}
-              className="px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer bg-slate-900 text-white hover:bg-slate-800 shadow-xs flex items-center gap-1"
-            >
-              <Clock className="w-3.5 h-3.5" /> Todo el Historial
-            </button>
-            <button
-              type="button"
-              onClick={handleQuickDiario}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                groupingMode === 'diario'
-                  ? 'bg-[#4B9CD3] text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              Diario
-            </button>
-            <button
-              type="button"
-              onClick={handleQuickSemanaTrasSemana}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                groupingMode === 'semana-a-semana'
-                  ? 'bg-[#4B9CD3] text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              Semana tras semana
-            </button>
-            <button
-              type="button"
-              onClick={handleQuickMesTrasMes}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                groupingMode === 'mes-a-mes'
-                  ? 'bg-[#4B9CD3] text-white shadow-xs'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              Mes tras mes
-            </button>
+    <div className="space-y-5 w-full">
+      {/* Cabecera y selector único de periodo arriba */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-slate-900 tracking-tight">Estado financiero</h2>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleGenerateFinancialDeck}
               disabled={isGeneratingDeck}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-slate-900 text-white hover:bg-slate-800 shadow-xs flex items-center gap-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-[6px] text-xs font-medium transition-colors cursor-pointer bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 disabled:opacity-50"
             >
               {isGeneratingDeck ? (
                 <>
-                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="w-3.5 h-3.5 border-2 border-slate-400 border-t-transparent rounded-full animate-spin" />
                   Generando reporte...
                 </>
               ) : (
@@ -1282,182 +1189,215 @@ export default function FinancierosModule({
                 e.stopPropagation();
                 setIsChatModalOpen(true);
               }}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer bg-[#4B9CD3] text-white hover:bg-[#3A82B4] shadow-xs flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-[6px] text-xs font-semibold transition-colors cursor-pointer bg-[#4B9CD3] text-white hover:bg-[#3A82B4] flex items-center gap-1.5"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span>Consultar finanzas</span>
             </button>
           </div>
         </div>
+
+        {/* Selector de periodo unificado (pestañas subrayadas + fechas) */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-t border-slate-200 pt-3">
+          <div className="flex items-center gap-5 overflow-x-auto no-scrollbar border-b border-slate-200 lg:border-b-0">
+            {[
+              {
+                label: 'Hoy',
+                active: startDate === getLocalDateString() && endDate === getLocalDateString(),
+                onClick: handleQuickHoy,
+              },
+              {
+                label: '7 días',
+                active: startDate === getBogotaDateDaysAgo(7) && endDate === getLocalDateString(),
+                onClick: handleQuickUltimos7Dias,
+              },
+              {
+                label: 'Diario',
+                active:
+                  groupingMode === 'diario' &&
+                  !(startDate === getLocalDateString() && endDate === getLocalDateString()) &&
+                  !(startDate === getBogotaDateDaysAgo(7) && endDate === getLocalDateString()),
+                onClick: handleQuickDiario,
+              },
+              {
+                label: 'Semanal',
+                active: groupingMode === 'semana-a-semana',
+                onClick: handleQuickSemanaTrasSemana,
+              },
+              {
+                label: 'Mensual',
+                active: groupingMode === 'mes-a-mes' && startDate !== '2023-01-01',
+                onClick: handleQuickMesTrasMes,
+              },
+              {
+                label: 'Todo',
+                active: startDate === '2023-01-01',
+                onClick: handleQuickTodo,
+              },
+            ].map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={item.onClick}
+                className={`pb-2 text-[13px] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                  item.active
+                    ? 'border-[#4B9CD3] text-[#4B9CD3] font-semibold'
+                    : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span>Desde</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="bg-white border border-slate-200 rounded-[6px] px-2.5 py-1.5 text-xs text-slate-900 cursor-pointer focus:outline-hidden focus:border-[#4B9CD3]"
+            />
+            <span>hasta</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="bg-white border border-slate-200 rounded-[6px] px-2.5 py-1.5 text-xs text-slate-900 cursor-pointer focus:outline-hidden focus:border-[#4B9CD3]"
+            />
+          </div>
+        </div>
+
+        {/* KPIs principales en fila limpia sin tarjetas anidadas ni iconos en cuadritos */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 border-t border-slate-200 pt-4">
+          <div className="py-3 sm:py-0 sm:pr-5">
+            <p className="text-[13px] text-slate-500">Ventas totales</p>
+            <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{formatMoney(filteredData.totalVentas)}</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {filteredData.validSales.length} {filteredData.validSales.length === 1 ? 'venta' : 'ventas'}
+            </p>
+          </div>
+
+          <div className="py-3 sm:py-0 sm:px-5">
+            <p className="text-[13px] text-slate-500">Gastos registrados</p>
+            <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{formatMoney(filteredData.totalOPEX)}</p>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {filteredData.validGastos.length} {filteredData.validGastos.length === 1 ? 'registro' : 'registros'}
+            </p>
+          </div>
+
+          <div className="py-3 sm:py-0 sm:px-5">
+            <p className="text-[13px] text-slate-500">Utilidad neta</p>
+            <p className={`text-2xl font-bold tabular-nums mt-0.5 ${filteredData.utilidadNeta > 0 ? 'text-emerald-600' : filteredData.utilidadNeta < 0 ? 'text-red-600' : 'text-slate-900'}`}>
+              {formatMoney(filteredData.utilidadNeta)}
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Ventas menos costos y gastos</p>
+          </div>
+
+          <div className="py-3 sm:py-0 sm:pl-5">
+            <p className="text-[13px] text-slate-500">Margen neto</p>
+            <p className={`text-2xl font-bold tabular-nums mt-0.5 ${filteredData.margenNetoPct > 0 ? 'text-emerald-600' : filteredData.margenNetoPct < 0 ? 'text-red-600' : 'text-slate-900'}`}>
+              {filteredData.margenNetoPct.toFixed(1)}%
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Sobre ventas totales</p>
+          </div>
+        </div>
       </div>
 
-      {/* TARJETAS KPI FINANCIERAS (4 tarjetas principales) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Ventas Totales */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Ventas Totales</span>
-            <div className="p-2 bg-sky-50 text-[#4B9CD3] rounded-xl">
-              <DollarSign className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-xl font-black text-[#2C3E50]">{formatMoney(filteredData.totalVentas)}</h3>
-          <p className="text-[11px] text-slate-500 font-medium">
-            {filteredData.validSales.length} transacciones en el rango.
-          </p>
-        </div>
-
-        {/* Gastos Totales */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Gastos Registrados</span>
-            <div className="p-2 bg-rose-50 text-rose-600 rounded-xl">
-              <Receipt className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-xl font-black text-rose-600">{formatMoney(filteredData.totalOPEX)}</h3>
-          <p className="text-[11px] text-slate-500 font-medium">
-            {filteredData.validGastos.length} registros en el rango.
-          </p>
-        </div>
-
-        {/* Utilidad Neta */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Utilidad Neta</span>
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className={`text-xl font-black ${filteredData.utilidadNeta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-            {formatMoney(filteredData.utilidadNeta)}
-          </h3>
-          <p className="text-[11px] text-slate-500 font-medium">
-            Ventas Brutas menos Costos y Gastos.
-          </p>
-        </div>
-
-        {/* Margen de Contribución */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Margen Neto</span>
-            <div className="p-2 bg-purple-50 text-purple-600 rounded-xl">
-              <Percent className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-xl font-black text-purple-600">
-            {filteredData.margenNetoPct.toFixed(1)}%
-          </h3>
-          <p className="text-[11px] text-slate-500 font-medium">
-            (Utilidad Neta / Ventas Totales) × 100.
-          </p>
-        </div>
-
-      </div>
-
-      {/* SECCIÓN 1: FLUJO DE VALOR (Cascada de Retención del Dinero) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-          <div className="p-2.5 bg-sky-50 text-[#4B9CD3] rounded-xl border border-sky-100">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-black text-[#2C3E50]">Flujo de Valor</h3>
-            <p className="text-xs text-slate-500">Representación en cascada de la retención del dinero en el rango seleccionado.</p>
-          </div>
+      {/* SECCIÓN 1: FLUJO DE VALOR */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6 space-y-4">
+        <div className="pb-3 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Flujo de valor</h3>
         </div>
 
         <div className="space-y-4 pt-1">
           {/* 1. Ventas Brutas */}
           <div className="space-y-1.5">
-            <div className="flex justify-between items-center text-xs font-bold text-slate-700">
-              <span className="text-slate-800">1. Ventas Brutas</span>
-              <span className="font-black text-[#2C3E50]">{formatMoney(filteredData.totalVentas)}</span>
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="font-medium text-slate-800">1. Ventas brutas</span>
+              <span className="font-semibold text-slate-900 tabular-nums">{formatMoney(filteredData.totalVentas)}</span>
             </div>
-            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
               <div className="bg-[#4B9CD3] h-full rounded-full" style={{ width: '100%' }}></div>
             </div>
           </div>
 
           {/* Costo de Ventas (COGS) */}
-          <div className="space-y-1.5 pl-4 sm:pl-8">
-            <div className="flex justify-between items-center text-xs font-bold text-slate-600">
-              <span className="flex items-center gap-1.5 text-rose-600">
-                <ArrowDownRight className="w-4 h-4" /> Costo de Ventas (COGS)
-              </span>
-              <span className="font-bold text-rose-600">
+          <div className="space-y-1.5 pl-4 sm:pl-6">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-slate-600">Costo de ventas (COGS)</span>
+              <span className="font-semibold text-slate-900 tabular-nums">
                 - {formatMoney(filteredData.costoVentasCOGS)}
               </span>
             </div>
-            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
               <div
-                className="bg-rose-500 h-full rounded-full"
+                className="bg-slate-400 h-full rounded-full"
                 style={{
                   width: `${filteredData.totalVentas > 0 ? Math.min(100, (filteredData.costoVentasCOGS / filteredData.totalVentas) * 100) : 0}%`
                 }}
               ></div>
             </div>
-            <div className="text-[10px] text-slate-400 text-right">
+            <div className="text-xs text-slate-500 text-right">
               {filteredData.totalVentas > 0 ? ((filteredData.costoVentasCOGS / filteredData.totalVentas) * 100).toFixed(0) : 0}% sobre ventas
             </div>
           </div>
 
           {/* 2. Utilidad Bruta */}
           <div className="space-y-1.5 pt-2 border-t border-slate-100">
-            <div className="flex justify-between items-center text-xs font-bold text-slate-700">
-              <span className="text-emerald-700 font-extrabold">2. Utilidad Bruta</span>
-              <span className="font-black text-emerald-700">{formatMoney(filteredData.utilidadBruta)}</span>
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="font-medium text-slate-800">2. Utilidad bruta</span>
+              <span className={`font-semibold tabular-nums ${filteredData.utilidadBruta > 0 ? 'text-emerald-600' : filteredData.utilidadBruta < 0 ? 'text-red-600' : 'text-slate-900'}`}>
+                {formatMoney(filteredData.utilidadBruta)}
+              </span>
             </div>
-            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
               <div
                 className="bg-emerald-500 h-full rounded-full"
                 style={{ width: `${Math.max(0, Math.min(100, filteredData.margenBrutoPct))}%` }}
               ></div>
             </div>
-            <div className="text-[10px] text-emerald-600 font-bold text-right">
+            <div className="text-xs text-slate-500 text-right">
               {filteredData.margenBrutoPct.toFixed(0)}% margen bruto
             </div>
           </div>
 
           {/* Gastos Operativos (OPEX) */}
-          <div className="space-y-1.5 pl-4 sm:pl-8">
-            <div className="flex justify-between items-center text-xs font-bold text-slate-600">
-              <span className="flex items-center gap-1.5 text-rose-600">
-                <ArrowDownRight className="w-4 h-4" /> Gastos Operativos (OPEX)
-              </span>
-              <span className="font-bold text-rose-600">
+          <div className="space-y-1.5 pl-4 sm:pl-6">
+            <div className="flex justify-between items-center text-[13px]">
+              <span className="text-slate-600">Gastos operativos (OPEX)</span>
+              <span className="font-semibold text-slate-900 tabular-nums">
                 - {formatMoney(filteredData.totalOPEX)}
               </span>
             </div>
-            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
               <div
-                className="bg-amber-500 h-full rounded-full"
+                className="bg-slate-400 h-full rounded-full"
                 style={{
                   width: `${filteredData.totalVentas > 0 ? Math.min(100, (filteredData.totalOPEX / filteredData.totalVentas) * 100) : 0}%`
                 }}
               ></div>
             </div>
-            <div className="text-[10px] text-slate-400 text-right">
+            <div className="text-xs text-slate-500 text-right">
               {filteredData.totalVentas > 0 ? ((filteredData.totalOPEX / filteredData.totalVentas) * 100).toFixed(0) : 0}% sobre ventas
             </div>
           </div>
 
           {/* 3. GANANCIA NETA */}
-          <div className="space-y-1.5 pt-3 border-t-2 border-slate-200">
-            <div className="flex justify-between items-center text-sm font-black text-slate-800">
-              <span className="text-emerald-800">3. GANANCIA NETA</span>
-              <span className={`text-base font-black ${filteredData.utilidadNeta >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+          <div className="space-y-1.5 pt-3 border-t border-slate-200">
+            <div className="flex justify-between items-center text-sm font-semibold text-slate-900">
+              <span>3. Ganancia neta</span>
+              <span className={`text-base font-bold tabular-nums ${filteredData.utilidadNeta > 0 ? 'text-emerald-600' : filteredData.utilidadNeta < 0 ? 'text-red-600' : 'text-slate-900'}`}>
                 {formatMoney(filteredData.utilidadNeta)}
               </span>
             </div>
-            <div className="w-full bg-slate-100 h-3 rounded-full overflow-hidden">
+            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
               <div
-                className="bg-emerald-600 h-full rounded-full transition-all"
+                className={`${filteredData.utilidadNeta >= 0 ? 'bg-emerald-600' : 'bg-red-500'} h-full rounded-full transition-all`}
                 style={{ width: `${Math.max(0, Math.min(100, filteredData.margenNetoPct))}%` }}
               ></div>
             </div>
-            <div className="text-[11px] text-emerald-700 font-extrabold text-right">
+            <div className="text-xs text-slate-500 text-right">
               {filteredData.margenNetoPct.toFixed(0)}% retención neta final
             </div>
           </div>
@@ -1465,342 +1405,205 @@ export default function FinancierosModule({
       </div>
 
       {/* SECCIÓN 2: PUNTO DE EQUILIBRIO */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-          <div className="p-2.5 bg-purple-50 text-purple-700 rounded-xl border border-purple-100">
-            <Calculator className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-black text-[#2C3E50]">Punto de Equilibrio</h3>
-            <p className="text-xs text-slate-500">Ventas mínimas indispensables en este rango para no incurrir en pérdidas.</p>
-          </div>
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6 space-y-5">
+        <div className="pb-3 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Punto de equilibrio</h3>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
-            <span className="text-[11px] font-extrabold text-slate-400 uppercase">Costos Fijos</span>
-            <h4 className="text-lg font-black text-[#2C3E50]">{formatMoney(filteredData.costosFijos)}</h4>
-            <p className="text-[10px] text-slate-500">Arriendo, servicios y nómina fija registrada.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+          <div className="py-3 sm:py-0 sm:pr-5">
+            <span className="text-[13px] text-slate-500 block">Costos fijos</span>
+            <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{formatMoney(filteredData.costosFijos)}</p>
+            <p className="text-xs text-slate-500 mt-0.5">Servicios y nómina registrada</p>
           </div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1">
-            <span className="text-[11px] font-extrabold text-slate-400 uppercase">Costos Variables</span>
-            <h4 className="text-lg font-black text-rose-600">{formatMoney(filteredData.costosVariables)}</h4>
-            <p className="text-[10px] text-slate-500">COGS + insumos y mantenimiento operativo.</p>
+          <div className="py-3 sm:py-0 sm:px-5">
+            <span className="text-[13px] text-slate-500 block">Costos variables</span>
+            <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{formatMoney(filteredData.costosVariables)}</p>
+            <p className="text-xs text-slate-500 mt-0.5">COGS, insumos y mantenimiento</p>
           </div>
-        </div>
 
-        <div className="bg-purple-50/60 border border-purple-200/70 rounded-2xl p-5 space-y-3">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-            <div>
-              <span className="text-xs font-black text-purple-900 uppercase tracking-wider">Ventas de Equilibrio Requeridas</span>
-              <p className="text-xs text-purple-700 font-medium">Meta mínima de facturación para cubrir el 100% de costos.</p>
-            </div>
-            <h3 className="text-xl font-black text-purple-800">
+          <div className="py-3 sm:py-0 sm:pl-5">
+            <span className="text-[13px] text-slate-500 block">Ventas requeridas</span>
+            <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
               {formatMoney(filteredData.ventasEquilibrioRequeridas)}
-            </h3>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex justify-between items-center text-xs font-bold text-purple-900">
-              <span>Progreso actual de cobertura:</span>
-              <span>{filteredData.progresoEquilibrio.toFixed(1)}%</span>
-            </div>
-            <div className="w-full bg-purple-200/70 h-2.5 rounded-full overflow-hidden">
-              <div
-                className="bg-purple-600 h-full rounded-full transition-all"
-                style={{ width: `${filteredData.progresoEquilibrio}%` }}
-              ></div>
-            </div>
+            </p>
+            <p className="text-xs text-slate-500 mt-0.5">Cobertura actual: {filteredData.progresoEquilibrio.toFixed(1)}%</p>
           </div>
         </div>
 
-        <div className="flex items-start gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-600">
-          <AlertCircle className="w-5 h-5 text-[#4B9CD3] shrink-0 mt-0.5" />
-          <p>
-            Para soportar los costos fijos en este período, el establecimiento comercial debe vender un mínimo de <strong className="text-[#2C3E50]">{formatMoney(filteredData.ventasEquilibrioRequeridas)}</strong> en productos del inventario.
+        <div className="space-y-2 pt-2 border-t border-slate-100">
+          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div
+              className="bg-[#4B9CD3] h-full rounded-full transition-all"
+              style={{ width: `${filteredData.progresoEquilibrio}%` }}
+            ></div>
+          </div>
+          <p className="text-xs text-slate-500">
+            Para cubrir los costos fijos en este periodo se requiere vender un mínimo de <strong className="text-slate-900 font-semibold">{formatMoney(filteredData.ventasEquilibrioRequeridas)}</strong>.
           </p>
         </div>
       </div>
 
-      {/* SECCIÓN 3: DIAGNÓSTICO FINANCIERO DEL PERÍODO (RECOMENDACIONES) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-        <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-          <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl border border-amber-100">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-black text-[#2C3E50]">Diagnóstico Financiero del Periodo</h3>
-            <p className="text-xs text-slate-500">Recomendaciones automatizadas según el comportamiento de tus números en el rango.</p>
-          </div>
+      {/* SECCIÓN 3: DIAGNÓSTICO FINANCIERO DEL PERÍODO */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6 space-y-4">
+        <div className="pb-3 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Diagnóstico financiero</h3>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          
-          {/* Tarjeta Diagnóstico 1 */}
-          <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-emerald-500 text-white rounded-xl shadow-xs">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-black text-emerald-900">
-                  {filteredData.margenBrutoPct >= 50 ? 'Excelente Margen Bruto' : 'Margen Bruto en Observación'}
-                </h4>
-                <p className="text-xs text-emerald-700 font-medium">
-                  Tu margen bruto es del {filteredData.margenBrutoPct.toFixed(1)}%.
-                </p>
-              </div>
-            </div>
-            <p className="text-xs text-emerald-800 leading-relaxed">
+        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+          <div className="pb-4 md:pb-0 md:pr-6 space-y-1.5">
+            <h4 className="text-sm font-semibold text-slate-900">
+              {filteredData.margenBrutoPct >= 50 ? 'Buen margen bruto' : 'Margen bruto en observación'} ({filteredData.margenBrutoPct.toFixed(1)}%)
+            </h4>
+            <p className="text-[13px] text-slate-600 leading-relaxed">
               {filteredData.margenBrutoPct >= 50
-                ? 'Esto indica una alta rentabilidad por producto antes de costos administrativos. Tus costos de producción o adquisición están bien optimizados.'
-                : 'Considera revisar el costo de adquisición de tus insumos o ajustar ligeramente el precio de venta de los productos de mayor rotación.'}
+                ? 'Rentabilidad saludable por producto antes de costos administrativos.'
+                : 'Conviene revisar el costo de adquisición de insumos o ajustar el precio de los productos de mayor rotación.'}
             </p>
           </div>
 
-          {/* Tarjeta Diagnóstico 2 */}
-          <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-emerald-500 text-white rounded-xl shadow-xs">
-                <CheckCircle2 className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="text-sm font-black text-emerald-900">
-                  {filteredData.margenNetoPct >= 30 ? 'Alta Rentabilidad Neta' : 'Optimización de Gastos Operativos'}
-                </h4>
-                <p className="text-xs text-emerald-700 font-medium">
-                  Estás reteniendo el {filteredData.margenNetoPct.toFixed(1)}% de tus ventas como utilidad libre.
-                </p>
-              </div>
-            </div>
-            <p className="text-xs text-emerald-800 leading-relaxed">
+          <div className="pt-4 md:pt-0 md:pl-6 space-y-1.5">
+            <h4 className="text-sm font-semibold text-slate-900">
+              {filteredData.margenNetoPct >= 30 ? 'Alta rentabilidad neta' : 'Optimización de gastos operativos'} ({filteredData.margenNetoPct.toFixed(1)}%)
+            </h4>
+            <p className="text-[13px] text-slate-600 leading-relaxed">
               {filteredData.margenNetoPct >= 30
-                ? 'Un excelente indicador de eficiencia operativa. Continúa monitoreando los gastos diarios para mantener esta sólida retención.'
-                : 'Tus gastos operativos están reduciendo la ganancia neta. Procura negociar mejores tarifas con proveedores y controlar los gastos menores.'}
+                ? 'Sólida retención neta. Mantener seguimiento diario de gastos para sostener el margen.'
+                : 'Los gastos operativos reducen la ganancia neta. Revisar proveedores y controlar gastos menores.'}
             </p>
           </div>
-
         </div>
       </div>
 
-      {/* SECCIÓN 4: ESTADO FINANCIERO OFICIAL (ESTADO DE RESULTADOS) - TABLA DETALLADA */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-100">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-black text-[#2C3E50]">Estado de Resultados Integral (Estado Financiero)</h3>
-              <p className="text-xs text-slate-500">Período analizado: {startDate} al {endDate}</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-xl text-xs font-bold border border-emerald-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <span>Cifras Auditadas y Consolidadas</span>
-          </div>
+      {/* SECCIÓN 4: ESTADO DE RESULTADOS */}
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-2">
+          <h3 className="text-base font-semibold text-slate-900">Estado de resultados</h3>
+          <span className="text-xs text-slate-500">{startDate} a {endDate}</span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] font-black uppercase tracking-wider">
-                <th className="py-3 px-4">Concepto Financiero</th>
-                <th className="py-3 px-4 text-right">Valor Consolidado ($)</th>
-                <th className="py-3 px-4 text-right">% s/ Ventas</th>
-                <th className="py-3 px-4 text-center">Estado / Origen</th>
+              <tr className="border-b border-slate-200 text-slate-500 text-xs font-medium">
+                <th className="py-2.5 px-3">Concepto</th>
+                <th className="py-2.5 px-3 text-right">Valor</th>
+                <th className="py-2.5 px-3 text-right">% sobre ventas</th>
+                <th className="py-2.5 px-3 text-right">Origen</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-              
-              {/* INGRESOS OPERACIONALES */}
-              <tr className="bg-sky-50/40 font-bold">
-                <td className="py-3.5 px-4 flex items-center gap-2 text-[#2C3E50]">
-                  <ArrowUpRight className="w-4 h-4 text-[#4B9CD3]" />
-                  <span>1. INGRESOS OPERACIONALES (Ventas Netas Totales)</span>
-                </td>
-                <td className="py-3.5 px-4 text-right font-black text-[#2C3E50] text-sm">
-                  {formatMoney(filteredData.totalVentas)}
-                </td>
-                <td className="py-3.5 px-4 text-right font-bold text-[#4B9CD3]">
-                  100.0%
-                </td>
-                <td className="py-3.5 px-4 text-center">
-                  <span className="px-2 py-0.5 bg-sky-100 text-[#4B9CD3] rounded-md text-[10px] font-bold">
-                    Historial de Ventas
-                  </span>
-                </td>
+            <tbody className="divide-y divide-slate-100 text-[13px] text-slate-700">
+              <tr className="font-semibold text-slate-900">
+                <td className="py-3 px-3">1. Ingresos operacionales (Ventas netas)</td>
+                <td className="py-3 px-3 text-right tabular-nums">{formatMoney(filteredData.totalVentas)}</td>
+                <td className="py-3 px-3 text-right tabular-nums text-slate-500">100.0%</td>
+                <td className="py-3 px-3 text-right text-xs font-normal text-slate-500">Ventas</td>
               </tr>
 
-              {/* COSTO DE VENTAS (COGS) */}
-              <tr className="hover:bg-slate-50/50">
-                <td className="py-2.5 px-4 pl-8 text-slate-600">
-                  (-) Costo de Ventas (COGS - Productos Vendidos)
-                </td>
-                <td className="py-2.5 px-4 text-right font-semibold text-rose-600">
-                  ({formatMoney(filteredData.costoVentasCOGS)})
-                </td>
-                <td className="py-2.5 px-4 text-right text-slate-500">
+              <tr>
+                <td className="py-2.5 px-3 pl-7 text-slate-600">(-) Costo de ventas (COGS)</td>
+                <td className="py-2.5 px-3 text-right tabular-nums text-slate-700">({formatMoney(filteredData.costoVentasCOGS)})</td>
+                <td className="py-2.5 px-3 text-right tabular-nums text-slate-500">
                   {filteredData.totalVentas > 0 ? ((filteredData.costoVentasCOGS / filteredData.totalVentas) * 100).toFixed(1) : 0}%
                 </td>
-                <td className="py-2.5 px-4 text-center">
-                  <span className="text-[10px] text-slate-400 font-medium">Inventario / Catálogo</span>
-                </td>
+                <td className="py-2.5 px-3 text-right text-xs text-slate-500">Inventario</td>
               </tr>
 
-              {/* UTILIDAD BRUTA */}
-              <tr className="bg-emerald-50/30 font-bold">
-                <td className="py-3 px-4 text-emerald-800">
-                  = UTILIDAD BRUTA
-                </td>
-                <td className="py-3 px-4 text-right font-black text-emerald-700 text-sm">
+              <tr className="font-semibold">
+                <td className="py-3 px-3 text-slate-900">= Utilidad bruta</td>
+                <td className={`py-3 px-3 text-right tabular-nums ${filteredData.utilidadBruta > 0 ? 'text-emerald-600' : filteredData.utilidadBruta < 0 ? 'text-red-600' : 'text-slate-900'}`}>
                   {formatMoney(filteredData.utilidadBruta)}
                 </td>
-                <td className="py-3 px-4 text-right font-bold text-emerald-700">
-                  {filteredData.margenBrutoPct.toFixed(1)}%
-                </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-md text-[10px] font-bold">
-                    Margen Bruto
-                  </span>
-                </td>
+                <td className="py-3 px-3 text-right tabular-nums text-slate-600">{filteredData.margenBrutoPct.toFixed(1)}%</td>
+                <td className="py-3 px-3 text-right text-xs font-normal text-slate-500">Margen bruto</td>
               </tr>
 
-              {/* COSTOS Y GASTOS OPERATIVOS */}
-              <tr className="bg-slate-50/70 font-bold text-slate-800">
-                <td className="py-3 px-4 pl-8" colSpan={4}>
-                  (-) GASTOS OPERATIVOS (OPEX - Pestaña Gastos)
-                </td>
+              <tr className="font-medium text-slate-800">
+                <td className="py-2.5 px-3 pl-7" colSpan={4}>(-) Gastos operativos (OPEX)</td>
               </tr>
 
               {Object.entries(filteredData.gastosPorCategoria).map(([cat, monto]) => {
                 const montoNum = Number(monto) || 0;
                 const pct = filteredData.totalVentas > 0 ? (montoNum / filteredData.totalVentas) * 100 : 0;
                 return (
-                  <tr key={cat} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="py-2.5 px-4 pl-12 text-slate-600">
-                      • Gasto en {cat}
-                    </td>
-                    <td className="py-2.5 px-4 text-right font-semibold text-rose-600">
-                      ({formatMoney(montoNum)})
-                    </td>
-                    <td className="py-2.5 px-4 text-right text-slate-500">
-                      {pct.toFixed(1)}%
-                    </td>
-                    <td className="py-2.5 px-4 text-center">
-                      <span className="text-[10px] text-slate-400 font-medium">Pestaña Gastos</span>
-                    </td>
+                  <tr key={cat}>
+                    <td className="py-2 px-3 pl-11 text-slate-600">{cat}</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-slate-700">({formatMoney(montoNum)})</td>
+                    <td className="py-2 px-3 text-right tabular-nums text-slate-500">{pct.toFixed(1)}%</td>
+                    <td className="py-2 px-3 text-right text-xs text-slate-500">Gastos</td>
                   </tr>
                 );
               })}
 
-              <tr className="bg-rose-50/30 font-bold">
-                <td className="py-3 px-4 pl-8 text-rose-700">
-                  Total Gastos Operativos (OPEX)
-                </td>
-                <td className="py-3 px-4 text-right font-black text-rose-600 text-sm">
-                  ({formatMoney(filteredData.totalOPEX)})
-                </td>
-                <td className="py-3 px-4 text-right font-bold text-rose-600">
+              <tr className="font-semibold">
+                <td className="py-2.5 px-3 pl-7 text-slate-800">Total gastos operativos</td>
+                <td className="py-2.5 px-3 text-right tabular-nums text-slate-900">({formatMoney(filteredData.totalOPEX)})</td>
+                <td className="py-2.5 px-3 text-right tabular-nums text-slate-600">
                   {filteredData.totalVentas > 0 ? ((filteredData.totalOPEX / filteredData.totalVentas) * 100).toFixed(1) : 0}%
                 </td>
-                <td className="py-3 px-4 text-center">
-                  <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-md text-[10px] font-bold">
-                    Consolidado OPEX
-                  </span>
-                </td>
+                <td className="py-2.5 px-3 text-right text-xs font-normal text-slate-500">OPEX</td>
               </tr>
 
-              {/* UTILIDAD NETA */}
-              <tr className="bg-emerald-50/60 font-black text-sm">
-                <td className="py-4 px-4 text-[#2C3E50] flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-emerald-600" />
-                  <span>= GANANCIA NETA DEL PERÍODO</span>
-                </td>
-                <td className={`py-4 px-4 text-right text-base ${filteredData.utilidadNeta >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+              <tr className="font-bold border-t border-slate-200">
+                <td className="py-3.5 px-3 text-slate-900">= Ganancia neta del periodo</td>
+                <td className={`py-3.5 px-3 text-right text-base tabular-nums ${filteredData.utilidadNeta > 0 ? 'text-emerald-600' : filteredData.utilidadNeta < 0 ? 'text-red-600' : 'text-slate-900'}`}>
                   {formatMoney(filteredData.utilidadNeta)}
                 </td>
-                <td className="py-4 px-4 text-right text-emerald-700">
+                <td className={`py-3.5 px-3 text-right tabular-nums ${filteredData.margenNetoPct > 0 ? 'text-emerald-600' : filteredData.margenNetoPct < 0 ? 'text-red-600' : 'text-slate-900'}`}>
                   {filteredData.margenNetoPct.toFixed(1)}%
                 </td>
-                <td className="py-4 px-4 text-center">
-                  <span className="px-2.5 py-1 bg-emerald-200 text-emerald-800 rounded-lg text-xs font-black">
-                    Resultado Final
-                  </span>
-                </td>
+                <td className="py-3.5 px-3 text-right text-xs font-medium text-slate-500">Resultado final</td>
               </tr>
-
             </tbody>
           </table>
         </div>
       </div>
 
       {/* SECCIÓN 5: GRÁFICA DE TENDENCIA FINANCIERA */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-6">
-        
-        {/* Cabecera de la Gráfica y Botones de Métrica (Ventas, Gastos, Utilidad $) */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-4 border-b border-slate-100 gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-[#EBF5FB] text-[#4B9CD3] rounded-xl">
-              <BarChart3 className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-black text-[#2C3E50]">Tendencia Financiera del Período</h3>
-              <p className="text-xs text-slate-500">Visualiza el comportamiento histórico de tus finanzas seleccionando la métrica deseada.</p>
-            </div>
-          </div>
+      <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-200 gap-3">
+          <h3 className="text-base font-semibold text-slate-900">Tendencia financiera</h3>
 
-          {/* Botones para escoger entre Ventas, Gastos, Utilidad $ */}
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setActiveMetric('ventas')}
-              className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                activeMetric === 'ventas' ? 'bg-[#4B9CD3] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Ventas
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveMetric('gastos')}
-              className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                activeMetric === 'gastos' ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Gastos
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveMetric('utilidad')}
-              className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
-                activeMetric === 'utilidad' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Utilidad $
-            </button>
+          {/* Pestañas subrayadas para escoger entre Ventas, Gastos, Utilidad */}
+          <div className="flex items-center gap-5">
+            {[
+              { id: 'ventas' as const, label: 'Ventas' },
+              { id: 'gastos' as const, label: 'Gastos' },
+              { id: 'utilidad' as const, label: 'Utilidad' },
+            ].map((m) => {
+              const active = activeMetric === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setActiveMetric(m.id)}
+                  className={`pb-2 text-[13px] whitespace-nowrap border-b-2 -mb-[13px] transition-colors cursor-pointer ${
+                    active
+                      ? 'border-[#4B9CD3] text-[#4B9CD3] font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Gráfica SVG Vectorial */}
-        <div className="w-full bg-slate-50/50 border border-slate-200/80 rounded-2xl p-5 space-y-4">
+        {/* Gráfica SVG Vectorial directa (sin tarjeta anidada ni bordes punteados) */}
+        <div className="w-full pt-2">
           {chartPoints.length === 0 ? (
-            <div className="py-20 text-center space-y-2">
-              <div className="w-12 h-12 bg-slate-200 rounded-full flex items-center justify-center mx-auto text-slate-400">
-                <BarChart3 className="w-6 h-6" />
-              </div>
-              <h4 className="text-sm font-bold text-slate-700">Sin datos financieros para mostrar en este rango</h4>
-              <p className="text-xs text-slate-400">Intenta ampliar el rango de fechas superior.</p>
-            </div>
+            <p className="py-12 text-center text-[14px] text-slate-500">
+              No hay datos financieros para este periodo.
+            </p>
           ) : (
             <div className="relative w-full overflow-x-auto">
-              <div className="min-w-[700px] h-[340px] relative flex flex-col justify-between pt-6 pb-8 px-4">
-                
-                {/* Cuadrícula de fondo */}
-                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-8 px-4 opacity-40">
+              <div className="min-w-[640px] h-[320px] relative flex flex-col justify-between pt-6 pb-8 px-4">
+                {/* Cuadrícula horizontal sólida y sutil */}
+                <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-8 px-4">
                   {[0, 1, 2, 3, 4].map(idx => (
-                    <div key={idx} className="w-full border-b border-dashed border-slate-200"></div>
+                    <div key={idx} className="w-full border-b border-slate-100"></div>
                   ))}
                 </div>
 
@@ -1823,14 +1626,14 @@ export default function FinancierosModule({
                   });
 
                   const pathString = points.reduce((acc, p, i) => `${acc} ${i === 0 ? 'M' : 'L'} ${p.x}% ${p.y}%`, '');
-                  const strokeColor = activeMetric === 'ventas' ? '#4B9CD3' : activeMetric === 'gastos' ? '#E11D48' : '#059669';
+                  const strokeColor = activeMetric === 'ventas' ? '#4B9CD3' : activeMetric === 'gastos' ? '#DC2626' : '#059669';
 
                   return (
                     <div className="relative w-full h-full">
                       <svg className="absolute inset-0 w-full h-full overflow-visible" preserveAspectRatio="none">
                         <defs>
                           <linearGradient id="finGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.25" />
+                            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.18" />
                             <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
                           </linearGradient>
                         </defs>
@@ -1842,27 +1645,27 @@ export default function FinancierosModule({
                           d={pathString}
                           fill="none"
                           stroke={strokeColor}
-                          strokeWidth="3.5"
+                          strokeWidth="2.5"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                         />
                       </svg>
 
-                      {/* Puntos y valores */}
+                      {/* Puntos y valores en tipografía principal */}
                       <div className="absolute inset-0 flex justify-between items-center pointer-events-none px-2">
-                        {points.Manager ? null : points.map((p, idx) => (
+                        {points.map((p, idx) => (
                           <div
                             key={idx}
                             className="absolute transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group pointer-events-auto cursor-pointer"
                             style={{ left: `${p.x}%`, top: `${p.y}%` }}
                           >
-                            <div className="mb-2 opacity-95 group-hover:opacity-100 transition-all transform group-hover:scale-110">
-                              <span className="px-2 py-1 bg-slate-900 text-white text-[10px] font-black rounded-md shadow-md whitespace-nowrap font-mono">
+                            <div className="mb-1.5">
+                              <span className="px-1.5 py-0.5 bg-white border border-slate-200 text-slate-800 text-[11px] font-semibold rounded-[4px] whitespace-nowrap tabular-nums">
                                 {formatMoney(p.val)}
                               </span>
                             </div>
                             <div
-                              className="w-4 h-4 rounded-full bg-white border-4 shadow-md group-hover:scale-125 transition-all"
+                              className="w-3 h-3 rounded-full bg-white border-2 transition-colors"
                               style={{ borderColor: strokeColor }}
                             ></div>
                           </div>
@@ -1873,19 +1676,17 @@ export default function FinancierosModule({
                 })()}
 
                 {/* Etiquetas Eje X */}
-                <div className="flex justify-between items-center pt-4 border-t border-slate-200 text-[11px] font-bold text-slate-500">
+                <div className="flex justify-between items-center pt-3 border-t border-slate-200 text-xs font-medium text-slate-500">
                   {chartPoints.map((d, idx) => (
                     <span key={idx} className="text-center truncate px-1">
                       {d.label}
                     </span>
                   ))}
                 </div>
-
               </div>
             </div>
           )}
         </div>
-
       </div>
 
       {/* Modal de Deck Financiero Gemini */}

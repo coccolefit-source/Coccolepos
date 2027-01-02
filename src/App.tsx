@@ -52,12 +52,14 @@ import {
   saveDarkModePreference
 } from './utils/theme';
 
-// Módulos pesados cargados bajo demanda (Code Splitting con precarga para Admin)
+import { lazyWithRetry } from './utils/lazyWithRetry';
+
+// Módulos pesados cargados bajo demanda (Code Splitting con precarga y reintento seguro)
 const loadAdminDashboard = () => import('./components/AdminDashboard');
-const AdminDashboard = lazy(loadAdminDashboard);
-const EmployeeWorkspace = lazy(() => import('./components/EmployeeWorkspace'));
-const RegistroClientePublico = lazy(() => import('./components/RegistroClientePublico'));
-const TarjetaFidelizacionDigital = lazy(() => import('./components/TarjetaFidelizacionDigital'));
+const AdminDashboard = lazyWithRetry(loadAdminDashboard);
+const EmployeeWorkspace = lazyWithRetry(() => import('./components/EmployeeWorkspace'));
+const RegistroClientePublico = lazyWithRetry(() => import('./components/RegistroClientePublico'));
+const TarjetaFidelizacionDigital = lazyWithRetry(() => import('./components/TarjetaFidelizacionDigital'));
 
 const PageLoadingFallback = ({ label = 'Cargando Coccole Fit...' }: { label?: string }) => (
   <div className="min-h-[60vh] w-full flex flex-col items-center justify-center gap-3 p-8 text-center">
@@ -82,7 +84,7 @@ import {
   BellOff
 } from 'lucide-react';
 
-import { getGlobalMetrics } from './utils/metrics';
+import { getGlobalMetrics, formatMoney } from './utils/metrics';
 import { useDevice } from './hooks/useDevice';
 import { getColombiaIsoTimestamp, getColombiaTimeString } from './utils/dateColombia';
 import {
@@ -165,7 +167,12 @@ import {
   insertGiftCardInSupabase,
   redeemGiftCardInSupabase,
   deleteGiftCardFromSupabase,
-  upsertInventoryBatchInSupabase
+  upsertInventoryBatchInSupabase,
+  endSupabaseStaffSession,
+  fetchMensajesSugeridosHoyFromSupabase,
+  MensajeSugerido,
+  fetchIdeasMarketingFromSupabase,
+  IdeaMarketing
 } from './lib/supabaseClient';
 
 // Módulo de Productividad en Tiempo Real
@@ -175,7 +182,12 @@ import {
 } from './lib/realtimeProductivityModule';
 
 
-export type AdminTab = 'tareas' | 'productos' | 'calidad' | 'anuncios' | 'empleados' | 'inventario' | 'horarios' | 'gastos' | 'ventas' | 'tendencia' | 'financieros' | 'supabase';
+export type AdminTab = 'tareas' | 'productos' | 'calidad' | 'anuncios' | 'empleados' | 'inventario' | 'horarios' | 'gastos' | 'ventas' | 'tendencia' | 'financieros' | 'supabase' | 'escribir_hoy' | 'marketing';
+
+const isAdminRole = (rol?: string | null): boolean => {
+  const normalized = String(rol || '').trim().toLowerCase();
+  return normalized === 'admin' || normalized === 'administrador';
+};
 
 export default function App() {
   const detectedDevice = useDevice();
@@ -426,12 +438,94 @@ export default function App() {
   const [openTabs, setOpenTabs] = useState<AdminTab[]>(['ventas']);
   const [activeTab, setActiveTab] = useState<AdminTab>('ventas');
   const [tarjetasRegalo, setTarjetasRegalo] = useState<TarjetaRegalo[]>([]);
+  const [mensajesSugeridosHoy, setMensajesSugeridosHoy] = useState<MensajeSugerido[]>([]);
+  const [cargandoMensajesHoy, setCargandoMensajesHoy] = useState<boolean>(false);
+  const [errorMensajesHoy, setErrorMensajesHoy] = useState<string | null>(null);
+  const [ideasMarketing, setIdeasMarketing] = useState<IdeaMarketing[]>([]);
+  const [cargandoIdeasMarketing, setCargandoIdeasMarketing] = useState<boolean>(false);
+  const [errorIdeasMarketing, setErrorIdeasMarketing] = useState<string | null>(null);
+
+  const cargarMensajesSugeridosHoy = async () => {
+    setCargandoMensajesHoy(true);
+    setErrorMensajesHoy(null);
+    const { data, error } = await fetchMensajesSugeridosHoyFromSupabase();
+    setMensajesSugeridosHoy(data);
+    setErrorMensajesHoy(error);
+    setCargandoMensajesHoy(false);
+  };
+
+  const handleRemoveMensajeHoy = (id: string) => {
+    setMensajesSugeridosHoy(prev => prev.filter(m => m.id !== id));
+  };
+
+  const cargarIdeasMarketing = async () => {
+    setCargandoIdeasMarketing(true);
+    setErrorIdeasMarketing(null);
+    const { data, error } = await fetchIdeasMarketingFromSupabase();
+    setIdeasMarketing(data);
+    setErrorIdeasMarketing(error);
+    setCargandoIdeasMarketing(false);
+  };
+
+  const handleUpdateIdeaMarketingEstado = (
+    id: string,
+    estado: 'aprobada' | 'publicada' | 'descartada',
+    nota: string | null
+  ) => {
+    setIdeasMarketing(prev =>
+      prev.map(idea =>
+        idea.id === id
+          ? {
+              ...idea,
+              estado,
+              nota: nota !== null ? nota : idea.nota
+            }
+          : idea
+      )
+    );
+  };
+
+  const isActiveAdminSession = (() => {
+    if (!activeUserRole) return false;
+    const matched = state.usuarios.find(
+      u =>
+        u.id === activeUserRole ||
+        (Boolean(activeUserRole) && u.nombre?.toLowerCase() === activeUserRole.toLowerCase())
+    );
+    if (matched) return isAdminRole(matched.rol);
+    const ses = activeSession || (typeof window !== 'undefined' ? (window as any).sesionActual : null);
+    return (
+      activeUserRole === 'usr-admin' ||
+      activeUserRole.startsWith('usr-admin-') ||
+      isAdminRole(ses?.rol)
+    );
+  })();
+
+  useEffect(() => {
+    if (!isActiveAdminSession) {
+      setMensajesSugeridosHoy([]);
+      setErrorMensajesHoy(null);
+      setIdeasMarketing([]);
+      setErrorIdeasMarketing(null);
+      return;
+    }
+    cargarMensajesSugeridosHoy();
+    cargarIdeasMarketing();
+  }, [isActiveAdminSession, activeUserRole]);
 
   const handleSelectTab = (tab: AdminTab) => {
     let targetTab = tab;
     if (tab === 'calidad' || tab === 'horarios') targetTab = 'empleados';
     if (tab === 'anuncios') targetTab = 'productos';
     if (tab === 'supabase') targetTab = 'tareas';
+    if (targetTab === 'escribir_hoy') {
+      if (!isActiveAdminSession) return;
+      cargarMensajesSugeridosHoy();
+    }
+    if (targetTab === 'marketing') {
+      if (!isActiveAdminSession) return;
+      cargarIdeasMarketing();
+    }
     if (!openTabs.includes(targetTab)) {
       setOpenTabs(prev => [...prev.filter(t => t !== 'calidad' && t !== 'anuncios' && t !== 'horarios' && t !== 'supabase'), targetTab]);
     }
@@ -1084,10 +1178,7 @@ export default function App() {
         );
       } catch {}
       try {
-        const client = getSupabaseClient();
-        if (client) {
-          client.auth.signOut().catch(() => {});
-        }
+        endSupabaseStaffSession().catch(() => {});
       } catch {}
       setActiveSession(null);
       setActiveUserRole(null);
@@ -1363,8 +1454,8 @@ export default function App() {
   const isKnownAdmin =
     activeUserRole === 'usr-admin' ||
     activeUserRole.startsWith('usr-admin-') ||
-    storedSession?.rol === 'admin' ||
-    (window as any).sesionActual?.rol === 'admin';
+    isAdminRole(storedSession?.rol) ||
+    isAdminRole((window as any).sesionActual?.rol);
   const defaultAdminUser: Usuario = {
     id: activeUserRole || 'usr-admin',
     nombre: storedSession?.nombre || (window as any).sesionActual?.nombre || 'Administrador',
@@ -1923,29 +2014,51 @@ export default function App() {
 
    // --- ACTIONS: GESTION DE TRABAJADORES (EDITAR, ELIMINAR, CREAR) ---
 
-  const handleCreateUsuario = async (newUsr: Omit<Usuario, 'id'>): Promise<boolean> => {
+  const handleCreateUsuario = async (newUsr: Omit<Usuario, 'id'>, adminPin?: string): Promise<boolean> => {
     try {
       const userId = typeof crypto !== 'undefined' && crypto.randomUUID ? `usr-${crypto.randomUUID()}` : `usr-${Date.now()}`;
       const emailVal = newUsr.email && newUsr.email.trim() ? newUsr.email.trim() : `${userId}@coccolefit.local`;
+      const pinToAssign = String(newUsr.pin || '').trim();
       const newUser: Usuario = {
         ...newUsr,
         id: userId,
-        email: emailVal
+        email: emailVal,
+        pin: isSupabaseConfigured() ? '' : pinToAssign
       };
 
       const result = await upsertProfileInSupabase(newUser);
-      if (result.success) {
-        setState(prev => ({
-          ...prev,
-          usuarios: [...prev.usuarios, newUser]
-        }));
-        pushNotification('Colaborador registrado correctamente', 'success');
-        return true;
-      } else {
+      if (!result.success) {
         console.error('Error al guardar perfil:', result.error);
         pushNotification(`Error al guardar perfil: ${result.error}`, 'alert');
         return false;
       }
+
+      const savedId = result.id || userId;
+      const savedUser: Usuario = { ...newUser, id: savedId };
+
+      if (isSupabaseConfigured() && pinToAssign) {
+        const pinOk = await actualizarPinEnSupabase(savedId, pinToAssign, adminPin);
+        setState(prev => ({
+          ...prev,
+          usuarios: prev.usuarios.some(u => u.id === savedId)
+            ? prev.usuarios.map(u => (u.id === savedId ? savedUser : u))
+            : [...prev.usuarios, savedUser]
+        }));
+        if (!pinOk) {
+          pushNotification('Perfil creado, pero no se pudo asignar el PIN. Verifica tu PIN de administrador.', 'alert');
+          return false;
+        }
+      } else {
+        setState(prev => ({
+          ...prev,
+          usuarios: prev.usuarios.some(u => u.id === savedId)
+            ? prev.usuarios.map(u => (u.id === savedId ? savedUser : u))
+            : [...prev.usuarios, savedUser]
+        }));
+      }
+
+      pushNotification('Colaborador registrado correctamente', 'success');
+      return true;
     } catch (error) {
       console.error('Error al guardar perfil:', error);
       pushNotification(`Error al guardar perfil: ${error}`, 'alert');
@@ -2132,7 +2245,7 @@ export default function App() {
       }
     }
 
-    pushNotification(`Cierre de caja de ${colaborador} enviado a revisión. Total: $${totalGeneral.toFixed(2)}`, 'success');
+    pushNotification(`Cierre de caja de ${colaborador} enviado a revisión. Total: ${formatMoney(totalGeneral)}`, 'success');
   };
 
   const handleConfirmarLecturaAnuncio = (anuncioId: string, usuarioId: string) => {
@@ -2855,7 +2968,7 @@ export default function App() {
       <PushToastContainer toasts={activeToasts} onDismiss={handleDismissToast} />
 
       {/* HEADER SUPERIOR — DISEÑO LIMPIO Y AIREADO */}
-      <header className="bg-white/95 border-b border-slate-200/80 sticky top-0 z-30 w-full shadow-[0_1px_12px_rgba(15,23,42,0.03)]">
+      <header className="bg-white border-b border-[#E2E8F0] sticky top-0 z-30 w-full">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-3 pb-2.5 flex flex-col gap-2.5">
           {/* Fila superior centrada en móvil, integrada en escritorio */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
@@ -2924,11 +3037,12 @@ export default function App() {
 
                 <button
                   id="btn-cerrar-sesion"
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.preventDefault();
                     if (typeof (window as any).cerrarSesion === 'function') {
-                      (window as any).cerrarSesion();
+                      await (window as any).cerrarSesion();
                     } else {
+                      await endSupabaseStaffSession();
                       clearStoredSessionKeys();
                       setActiveSession(null);
                       setActiveUserRole(null);
@@ -2945,7 +3059,7 @@ export default function App() {
         </div>
 
         {/* Barra de pestañas principal con línea inferior limpia (solo visible si es Admin) */}
-        {currentUser.rol === 'admin' && (
+        {isAdminRole(currentUser.rol) && (
           <div className="border-t border-slate-100 bg-white w-full overflow-hidden">
             <div className="max-w-5xl mx-auto px-4 sm:px-6 overflow-x-auto touch-pan-x scrollbar-none">
               <nav className="flex items-center gap-6 min-w-max flex-nowrap">
@@ -2958,7 +3072,9 @@ export default function App() {
                     { id: 'financieros', domId: 'admin-tab-financieros', label: 'Financieros', isActive: activeTab === 'financieros', msg: 'Abriendo panel financiero y rentabilidad.' },
                     { id: 'productos', domId: 'admin-tab-productos', label: 'Ventas Sugeridas', isActive: activeTab === 'productos' || activeTab === 'anuncios', msg: 'Revisando el módulo de ventas sugeridas y comunicados.' },
                     { id: 'empleados', domId: 'admin-tab-empleados', label: 'Trabajadores', isActive: activeTab === 'empleados' || activeTab === 'horarios' || activeTab === 'calidad', msg: 'Visualizando nómina de trabajadores, horarios y fichajes.' },
-                    { id: 'tareas', domId: 'admin-tab-tareas', label: 'Tareas Diarias', isActive: activeTab === 'tareas', msg: 'Ingresando al gestor de tareas diarias.' }
+                    { id: 'tareas', domId: 'admin-tab-tareas', label: 'Tareas Diarias', isActive: activeTab === 'tareas', msg: 'Ingresando al gestor de tareas diarias.' },
+                    { id: 'escribir_hoy', domId: 'admin-tab-escribir-hoy', label: `Clientes para escribir hoy (${mensajesSugeridosHoy.length})`, isActive: activeTab === 'escribir_hoy', msg: 'Abriendo clientes para escribir hoy.' },
+                    { id: 'marketing', domId: 'admin-tab-marketing', label: 'Marketing', isActive: activeTab === 'marketing', msg: 'Abriendo ideas de marketing.' }
                   ] as const
                 ).map(tab => (
                   <button
@@ -2971,7 +3087,7 @@ export default function App() {
                     }}
                     className={`relative py-3 text-[13.5px] sm:text-[14px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       tab.isActive
-                        ? 'font-semibold text-slate-900'
+                        ? 'font-semibold text-[#4B9CD3]'
                         : 'font-medium text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -2979,7 +3095,7 @@ export default function App() {
                     {tab.isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute left-0 right-0 bottom-0 h-[2.5px] rounded-full bg-[#4B9CD3]"
+                        className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]"
                       />
                     )}
                   </button>
@@ -2994,27 +3110,22 @@ export default function App() {
       <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* BANNER DE NOTIFICACIONES CRÍTICAS Y ALERTAS DE PÁNICO (STOCK CERO) */}
         {state.alertasPanico && state.alertasPanico.some(a => !a.atendida) && (
-          <div id="panic-alerts-banner" className="w-full bg-red-50 border border-red-200 rounded-[22px] p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div className="flex items-start gap-3">
-                <div className="bg-red-600 p-2 rounded-xl text-white mt-0.5 shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-semibold text-red-900 text-sm">
-                    Alerta crítica: detectado stock cero
-                  </h3>
-                  <p className="text-xs text-red-700 font-normal mt-1">
-                    Se han agotado insumos críticos que detienen la preparación en la estación de comida. Atienda de inmediato.
-                  </p>
-                </div>
+          <div id="panic-alerts-banner" className="w-full bg-white border border-red-300 rounded-[8px] p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-red-200">
+              <div>
+                <h3 className="font-semibold text-red-700 text-sm">
+                  Alerta crítica: stock cero
+                </h3>
+                <p className="text-xs text-slate-600 font-normal mt-0.5">
+                  Se han agotado insumos críticos que detienen la preparación en la estación de comida. Atienda de inmediato.
+                </p>
               </div>
-              <span className="text-xs text-red-700 font-semibold shrink-0">
+              <span className="text-xs text-red-600 font-semibold shrink-0">
                 Prioridad Alta
               </span>
             </div>
 
-            <div className="divide-y divide-red-100 bg-white border border-red-200 rounded-xl overflow-hidden shadow-2xs">
+            <div className="divide-y divide-[#E2E8F0]">
               {state.alertasPanico.filter(a => !a.atendida).map(alerta => (
                 <div key={alerta.id} className="p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:bg-red-50/35 transition-colors">
                    <div className="space-y-1">
@@ -3045,11 +3156,22 @@ export default function App() {
           </div>
         )}
 
-        {currentUser.rol === 'admin' ? (
+        {isAdminRole(currentUser.rol) ? (
           <div className="w-full">
             <ErrorBoundary moduleName="Panel de Administración">
               <Suspense fallback={<PageLoadingFallback label="Cargando panel de administración..." />}>
                 <AdminDashboard
+                  isAdmin={isAdminRole(currentUser.rol)}
+                  mensajesSugeridosHoy={mensajesSugeridosHoy}
+                  cargandoMensajesHoy={cargandoMensajesHoy}
+                  errorMensajesHoy={errorMensajesHoy}
+                  onRefreshMensajesHoy={cargarMensajesSugeridosHoy}
+                  onRemoveMensajeHoy={handleRemoveMensajeHoy}
+                  ideasMarketing={ideasMarketing}
+                  cargandoIdeasMarketing={cargandoIdeasMarketing}
+                  errorIdeasMarketing={errorIdeasMarketing}
+                  onRefreshIdeasMarketing={cargarIdeasMarketing}
+                  onUpdateIdeaMarketingEstado={handleUpdateIdeaMarketingEstado}
                   openTabs={openTabs}
                   activeTab={activeTab}
                   setActiveTab={handleSelectTab}

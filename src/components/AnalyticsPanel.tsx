@@ -62,53 +62,48 @@ export default function AnalyticsPanel({
 
   return (
     <>
-      {/* 1. VISUALIZACIÓN DE PROGRESO (FULL WIDTH BANNER) */}
+      {/* 1. VISUALIZACIÓN DE PROGRESO */}
       {(renderMode === 'all' || renderMode === 'progress') && (
-        <div id="analytics-progress-card" className="w-full rounded-xl border bg-white p-5 shadow-sm font-sans">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-6">
-            
-            {/* Izquierda: Título y selectores */}
+        <div id="analytics-progress-card" className="w-full rounded-[8px] border border-slate-200 bg-white p-5 font-sans">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            {/* Izquierda: Título y pestañas subrayadas */}
             <div className="w-full lg:w-1/4 space-y-3">
-              <div>
-                <h2 className="text-sm font-bold text-[#2C3E50] flex items-center gap-1.5">
-                  <PieChart className="w-4.5 h-4.5 text-[#4B9CD3]" />
-                  Visualización de Progreso
-                </h2>
-                <p className="text-[10px] text-slate-500 mt-0.5">Control visual del estado de las tareas y la meta de ventas sugeridas.</p>
-              </div>
+              <h2 className="text-base font-semibold text-slate-900">Progreso operativo</h2>
 
-              {/* Selector de Pestañas de Análisis */}
-              <div className="grid grid-cols-2 gap-2 bg-slate-50 p-1 rounded-lg border border-slate-100">
+              <div className="flex items-center gap-5 border-b border-slate-200">
                 <button
                   id="chart-tab-status"
+                  type="button"
                   onClick={() => setActiveChartTab('status')}
-                  className={`py-1.5 rounded-md transition-all text-[10px] font-bold ${
-                    activeChartTab === 'status' ? 'bg-[#4B9CD3] text-white' : 'text-slate-500 hover:text-[#2C3E50]'
+                  className={`pb-2 text-[13px] border-b-2 -mb-px transition-colors cursor-pointer ${
+                    activeChartTab === 'status'
+                      ? 'border-[#4B9CD3] text-[#4B9CD3] font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
                   }`}
                 >
                   Tareas
                 </button>
                 <button
                   id="chart-tab-sales"
+                  type="button"
                   onClick={() => setActiveChartTab('sales')}
-                  className={`py-1.5 rounded-md transition-all text-[10px] font-bold ${
-                    activeChartTab === 'sales' ? 'bg-[#4B9CD3] text-white' : 'text-slate-500 hover:text-[#2C3E50]'
+                  className={`pb-2 text-[13px] border-b-2 -mb-px transition-colors cursor-pointer ${
+                    activeChartTab === 'sales'
+                      ? 'border-[#4B9CD3] text-[#4B9CD3] font-semibold'
+                      : 'border-transparent text-slate-500 hover:text-slate-900 font-medium'
                   }`}
                 >
-                  Ventas
+                  Ventas sugeridas
                 </button>
               </div>
             </div>
 
-            {/* Centro: Gráfico de dona (máximo w-28 h-28) */}
+            {/* Centro: Gráfico de dona */}
             <div className="flex items-center justify-center shrink-0">
               {activeChartTab === 'status' ? (
                 <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
-                  {/* SVG Donut Chart */}
                   <svg className="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
-                    {/* Círculo de Fondo */}
-                    <circle cx="60" cy="60" r={radius} fill="transparent" stroke="#E2E8F0" strokeWidth="12" />
-                    {/* Completada */}
+                    <circle cx="60" cy="60" r={radius} fill="transparent" stroke="#E2E8F0" strokeWidth="10" />
                     {completedPct > 0 && (
                       <circle
                         cx="60"
@@ -116,22 +111,21 @@ export default function AnalyticsPanel({
                         r={radius}
                         fill="transparent"
                         stroke="#4B9CD3"
-                        strokeWidth="12"
+                        strokeWidth="10"
                         strokeDasharray={circumference}
                         strokeDashoffset={completedOffset}
                         strokeLinecap="round"
                         className="transition-all duration-500 ease-out"
                       />
                     )}
-                    {/* En Proceso */}
                     {inProgressPct > 0 && (
                       <circle
                         cx="60"
                         cy="60"
                         r={radius}
                         fill="transparent"
-                        stroke="#85C1E9"
-                        strokeWidth="12"
+                        stroke="#94A3B8"
+                        strokeWidth="10"
                         strokeDasharray={circumference}
                         strokeDashoffset={completedOffset + circumference - inProgressOffset}
                         strokeLinecap="round"
@@ -139,83 +133,73 @@ export default function AnalyticsPanel({
                       />
                     )}
                   </svg>
-                  {/* Texto Central */}
                   <div className="absolute text-center flex flex-col items-center">
-                    <span className="text-xl font-black text-[#2C3E50]">
+                    <span className="text-xl font-bold text-slate-900 tabular-nums">
                       {metrics.tareasCompletadas}
                     </span>
-                    <span className="text-[8px] uppercase tracking-wider font-bold text-slate-500">
-                      Listas de {totalTasks}
+                    <span className="text-[11px] text-slate-500">
+                      de {totalTasks}
                     </span>
                   </div>
                 </div>
               ) : (
                 <div className="relative w-28 h-28 flex items-center justify-center shrink-0">
-                  {/* SVG Donut Chart para Ventas */}
                   <svg className="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
-                    <circle cx="60" cy="60" r={radius} fill="transparent" stroke="#E2E8F0" strokeWidth="12" />
+                    <circle cx="60" cy="60" r={radius} fill="transparent" stroke="#E2E8F0" strokeWidth="10" />
                     <circle
                       cx="60"
                       cy="60"
                       r={radius}
                       fill="transparent"
-                      stroke="orange"
-                      strokeWidth="12"
+                      stroke="#4B9CD3"
+                      strokeWidth="10"
                       strokeDasharray={circumference}
                       strokeDashoffset={circumference - (Math.min(completedPct || 70, 100) / 100) * circumference}
                       strokeLinecap="round"
                     />
                   </svg>
                   <div className="absolute text-center">
-                    <span className="text-sm font-black text-orange-600">{Math.round(completedPct || 70)}%</span>
-                    <p className="text-[8px] text-slate-400 font-bold uppercase leading-none">Meta</p>
+                    <span className="text-lg font-bold text-slate-900 tabular-nums">{Math.round(completedPct || 70)}%</span>
+                    <p className="text-[11px] text-slate-500 leading-none mt-0.5">Meta</p>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Derecha: Desglose de porcentaje y leyenda (Listo, En Proceso, Pendiente) */}
-            <div className="flex-1 w-full space-y-3 bg-slate-50 p-4 rounded-lg border border-slate-100">
-              <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                {activeChartTab === 'status' ? 'Desglose Operativo' : 'Desglose de Ventas Sugeridas'}
-              </h4>
-              
+            {/* Derecha: Desglose sin cajas anidadas */}
+            <div className="flex-1 w-full lg:pl-6 lg:border-l lg:border-slate-200 space-y-3">
               {activeChartTab === 'status' ? (
-                <div className="grid grid-cols-3 gap-3 text-center">
-                  <div className="p-2 bg-white rounded border border-slate-200">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#4B9CD3]"></span>
-                      <span className="font-extrabold text-[#2C3E50] text-xs">{metrics.tareasCompletadas}</span>
-                    </div>
-                    <p className="text-[9px] text-slate-500 mt-0.5">Listo ({Math.round(completedPct)}%)</p>
+                <div className="grid grid-cols-3 divide-x divide-slate-200">
+                  <div className="pr-4">
+                    <p className="text-[13px] text-slate-500">Completadas</p>
+                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{metrics.tareasCompletadas}</p>
+                    <p className="text-xs text-slate-500">{Math.round(completedPct)}%</p>
                   </div>
-                  <div className="p-2 bg-white rounded border border-slate-200">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#85C1E9]"></span>
-                      <span className="font-extrabold text-[#2C3E50] text-xs">{metrics.tareasEnProgreso}</span>
-                    </div>
-                    <p className="text-[9px] text-slate-500 mt-0.5">En Proceso ({Math.round(inProgressPct)}%)</p>
+                  <div className="px-4">
+                    <p className="text-[13px] text-slate-500">En proceso</p>
+                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{metrics.tareasEnProgreso}</p>
+                    <p className="text-xs text-slate-500">{Math.round(inProgressPct)}%</p>
                   </div>
-                  <div className="p-2 bg-white rounded border border-slate-200">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
-                      <span className="font-extrabold text-[#2C3E50] text-xs">{metrics.tareasPendientes}</span>
-                    </div>
-                    <p className="text-[9px] text-slate-500 mt-0.5">Pendiente ({Math.round(pendingPct)}%)</p>
+                  <div className="pl-4">
+                    <p className="text-[13px] text-slate-500">Pendientes</p>
+                    <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">{metrics.tareasPendientes}</p>
+                    <p className="text-xs text-slate-500">{Math.round(pendingPct)}%</p>
                   </div>
                 </div>
+              ) : salesByProduct.length === 0 ? (
+                <p className="text-[14px] text-slate-500 py-4">No hay productos sugeridos registrados.</p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   {salesByProduct.map((item, idx) => {
                     const soldPct = Math.min((item.vendido / item.meta) * 100, 100);
                     return (
-                      <div key={idx} className="p-2.5 bg-white rounded border border-slate-200 space-y-1">
-                        <div className="flex justify-between items-center text-[10px]">
-                          <span className="font-bold text-[#2C3E50] truncate">{item.nombre}</span>
-                          <span className="font-semibold text-slate-500">{item.vendido}/{item.meta} u.</span>
+                      <div key={idx} className="space-y-1.5">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="font-medium text-slate-900 truncate">{item.nombre}</span>
+                          <span className="text-slate-500 tabular-nums">{item.vendido}/{item.meta}</span>
                         </div>
-                        <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden relative border border-slate-200">
-                          <div className="h-full bg-orange-500 rounded-full" style={{ width: `${soldPct}%` }} />
+                        <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-[#4B9CD3] rounded-full" style={{ width: `${soldPct}%` }} />
                         </div>
                       </div>
                     );
@@ -223,34 +207,29 @@ export default function AnalyticsPanel({
                 </div>
               )}
             </div>
-
           </div>
         </div>
       )}
 
-      {/* 2. IMPULSO OPERATIVO NUTRIFIT */}
+      {/* 2. IMPULSO OPERATIVO */}
       {(renderMode === 'all' || renderMode === 'impulse') && (
-        <div id="analytics-impulse-card" className="w-full rounded-xl border bg-white p-5 shadow-sm font-sans">
-          <div className="mb-4 pb-2 border-b border-slate-200 flex items-center justify-between">
-            <h4 className="text-sm font-bold text-[#2C3E50] flex items-center gap-1.5">
-              <Sparkles className="w-4.5 h-4.5 text-[#4B9CD3]" />
-              Impulso Operativo Coccole Fit
-            </h4>
-            <span className="text-[9px] text-slate-400 font-semibold">Modo Demo Activo</span>
+        <div id="analytics-impulse-card" className="w-full rounded-[8px] border border-slate-200 bg-white p-5 font-sans">
+          <div className="mb-4 pb-3 border-b border-slate-200">
+            <h4 className="text-base font-semibold text-slate-900">Notas operativas</h4>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-slate-50 border border-slate-100 p-4 rounded-lg shadow-2xs">
-              <p className="font-bold text-[#2C3E50] text-xs">Venta Cruzada Inteligente</p>
-              <p className="text-slate-600 mt-1 text-[11px] leading-relaxed">
-                Ofrecer la <strong className="font-semibold">adición proteica</strong> aumenta el ticket promedio en un 18%. Mantén motivado al personal de caja y cocina para incentivar esta adición en bebidas y bowls.
+          <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200">
+            <div className="pb-4 md:pb-0 md:pr-6">
+              <p className="font-semibold text-slate-900 text-sm">Venta cruzada</p>
+              <p className="text-slate-600 mt-1 text-[13px] leading-relaxed">
+                Ofrecer la adición proteica aumenta el ticket promedio en un 18%. Incentiva esta opción en bebidas y bowls desde caja y cocina.
               </p>
             </div>
 
-            <div className="bg-slate-50 border border-slate-100 p-4 rounded-lg shadow-2xs">
-              <p className="font-bold text-[#2C3E50] text-xs">Eficiencia en Cocina</p>
-              <p className="text-slate-600 mt-1 text-[11px] leading-relaxed">
-                El tiempo de sanitización y preparación inicial está promediando <strong className="font-semibold">18 min</strong> (estimado era 20 min). ¡Gran trabajo del equipo de barra fría!
+            <div className="pt-4 md:pt-0 md:pl-6">
+              <p className="font-semibold text-slate-900 text-sm">Eficiencia en cocina</p>
+              <p className="text-slate-600 mt-1 text-[13px] leading-relaxed">
+                El tiempo de sanitización y preparación inicial promedia 18 min frente a un estimado de 20 min.
               </p>
             </div>
           </div>

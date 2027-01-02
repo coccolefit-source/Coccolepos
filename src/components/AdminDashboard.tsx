@@ -47,11 +47,13 @@ import {
   confirmDialog
 } from '../utils/feedback';
 
-const GastosModule = lazy(() => import('./GastosModule'));
-const FichajesAsistenciaModule = lazy(() => import('./FichajesAsistenciaModule'));
-const TendenciaModule = lazy(() => import('./TendenciaModule'));
-const FinancierosModule = lazy(() => import('./FinancierosModule'));
-const RankingWeightsConfig = lazy(() =>
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+
+const GastosModule = lazyWithRetry(() => import('./GastosModule'));
+const FichajesAsistenciaModule = lazyWithRetry(() => import('./FichajesAsistenciaModule'));
+const TendenciaModule = lazyWithRetry(() => import('./TendenciaModule'));
+const FinancierosModule = lazyWithRetry(() => import('./FinancierosModule'));
+const RankingWeightsConfig = lazyWithRetry(() =>
   import('./RankingWeightsConfig').then((m) => ({ default: m.RankingWeightsConfig }))
 );
 
@@ -126,15 +128,19 @@ import {
   actualizarPinEnSupabase,
   formatFechaSemana,
   ProductoRendimientoItem,
-  DiaVentaResumen
+  DiaVentaResumen,
+  MensajeSugerido,
+  IdeaMarketing
 } from '../lib/supabaseClient';
-import { getGlobalMetrics, formatMoney } from '../utils/metrics';
+import { getGlobalMetrics, formatMoney, formatAreaLabel } from '../utils/metrics';
 import { MIN_PURCHASE_FOR_STICKER, saleQualifiesForSticker } from '../utils/loyalty';
 import AnalyticsPanel from './AnalyticsPanel';
 import Leaderboard from './Leaderboard';
 import ModalQrFidelizacion from './ModalQrFidelizacion';
+import ClientesParaEscribirHoy from './ClientesParaEscribirHoy';
+import MarketingModule from './MarketingModule';
 
-export type AdminTab = 'tareas' | 'productos' | 'calidad' | 'anuncios' | 'empleados' | 'inventario' | 'horarios' | 'gastos' | 'ventas' | 'tendencia' | 'financieros' | 'supabase';
+export type AdminTab = 'tareas' | 'productos' | 'calidad' | 'anuncios' | 'empleados' | 'inventario' | 'horarios' | 'gastos' | 'ventas' | 'tendencia' | 'financieros' | 'supabase' | 'escribir_hoy' | 'marketing';
 
 export interface AdminDashboardProps {
   usuarios: Usuario[];
@@ -171,7 +177,7 @@ export interface AdminDashboardProps {
   onToggleAnuncioActivo?: (id: string, activo: boolean) => void;
   onResolveIncidencia: (id: string) => void;
   onAddFeedback: (feedback: Omit<Feedback, 'id' | 'fecha'>) => void;
-  onCreateUsuario: (usuario: Omit<Usuario, 'id'>) => Promise<boolean> | boolean | void;
+  onCreateUsuario: (usuario: Omit<Usuario, 'id'>, adminPin?: string) => Promise<boolean> | boolean | void;
   onEditUsuario: (usuario: Usuario) => Promise<boolean> | boolean | void;
   onDeleteUsuario: (id: string) => void;
   onSaveInventarioItem: (item: Omit<InventarioItem, 'id'> & { id?: string }) => void;
@@ -197,6 +203,21 @@ export interface AdminDashboardProps {
   onAddTarjetaRegalo?: (card: TarjetaRegalo) => void;
   onRedeemTarjetaRegalo?: (codigo: string, monto: number) => Promise<{ success: boolean; saldoRestante: number; error?: string }>;
   onDeleteTarjetaRegalo?: (id: string) => void;
+  isAdmin?: boolean;
+  mensajesSugeridosHoy?: MensajeSugerido[];
+  cargandoMensajesHoy?: boolean;
+  errorMensajesHoy?: string | null;
+  onRefreshMensajesHoy?: () => void;
+  onRemoveMensajeHoy?: (id: string) => void;
+  ideasMarketing?: IdeaMarketing[];
+  cargandoIdeasMarketing?: boolean;
+  errorIdeasMarketing?: string | null;
+  onRefreshIdeasMarketing?: () => void;
+  onUpdateIdeaMarketingEstado?: (
+    id: string,
+    estado: 'aprobada' | 'publicada' | 'descartada',
+    nota: string | null
+  ) => void;
 }
 
 export default function AdminDashboard({
@@ -259,6 +280,17 @@ export default function AdminDashboard({
   onUpdateVenta,
   onAnularVenta,
   ventas = [],
+  isAdmin = false,
+  mensajesSugeridosHoy = [],
+  cargandoMensajesHoy = false,
+  errorMensajesHoy = null,
+  onRefreshMensajesHoy,
+  onRemoveMensajeHoy,
+  ideasMarketing = [],
+  cargandoIdeasMarketing = false,
+  errorIdeasMarketing = null,
+  onRefreshIdeasMarketing,
+  onUpdateIdeaMarketingEstado,
 }: AdminDashboardProps) {
   const [filtroGeneral, setFiltroGeneral] = useState<'diario' | 'semanal' | 'mensual'>('diario');
   const metrics = getGlobalMetrics(tareas, ventas, productos, filtroGeneral);
@@ -2315,8 +2347,8 @@ export default function AdminDashboard({
       setEmpPinError('El PIN debe tener exactamente 4 dígitos numéricos.');
       return;
     }
-    if (editingEmpId && cleanPin && !/^\d{4}$/.test(cleanAdminPin)) {
-      setEmpPinError('Para cambiar el PIN del colaborador ingresa tu PIN de administrador actual (4 dígitos).');
+    if (cleanPin && !/^\d{4}$/.test(cleanAdminPin)) {
+      setEmpPinError('Ingresa tu PIN de administrador actual (4 dígitos) para asignar el PIN del colaborador.');
       return;
     }
 
@@ -2376,10 +2408,12 @@ export default function AdminDashboard({
           email: empEmail,
           telefono: empTelefono,
           pin: cleanPin
-        });
+        }, cleanAdminPin);
         if (result !== false) {
           resetForm();
           showSuccessToast('Colaborador registrado correctamente.');
+        } else {
+          setEmpPinError('Verifica tu PIN de administrador para asignar el PIN del colaborador.');
         }
       }
     } catch (err) {
@@ -2418,6 +2452,7 @@ export default function AdminDashboard({
         setPinModalEmp(null);
         setPinModalNewPin('');
         setPinModalAdminPin('');
+        showSuccessToast('PIN actualizado correctamente.');
       } else {
         setPinModalError('No se pudo actualizar el PIN. Verifica tu PIN de administrador.');
       }
@@ -3085,30 +3120,24 @@ export default function AdminDashboard({
     return usuarios.find(u => u.id === id)?.nombre || 'Sin asignar';
   };
 
-  // Obtener badge de área
+  // Obtener texto limpio de área sin emoji ni caja de color
   const getAreaBadge = (area: AreaType) => {
-    const styles: Record<AreaType, string> = {
-      'Cocina/Preparación': 'bg-[#EBF5FB] text-[#4B9CD3] border-[#AED6F1]',
-      'Empaque/Despacho': 'bg-blue-50 text-blue-800 border-blue-200',
-      'Atención/Caja': 'bg-purple-50 text-purple-800 border-purple-200',
-      'Limpieza': 'bg-[#FFFDF6] text-slate-800 border-[#E2E8F0]',
-    };
     return (
-      <span className={`px-2 py-0.5 rounded-sm border text-[10px] font-bold ${styles[area] || styles['Limpieza']}`}>
-        {area}
+      <span className="text-[12px] font-medium text-slate-600">
+        {formatAreaLabel(area)}
       </span>
     );
   };
 
-  // Obtener badge de estado de tarea
+  // Obtener texto de estado de tarea
   const getEstadoBadge = (estado: TaskStatus) => {
     const styles: Record<TaskStatus, string> = {
-      'Completada': 'bg-[#4B9CD3] text-white',
-      'En proceso': 'bg-[#85C1E9] text-white',
-      'Pendiente': 'bg-[#E2E8F0] text-slate-800',
+      'Completada': 'text-emerald-700 font-medium',
+      'En proceso': 'text-slate-900 font-medium',
+      'Pendiente': 'text-slate-500 font-normal',
     };
     return (
-      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${styles[estado]}`}>
+      <span className={`text-[12px] ${styles[estado]}`}>
         {estado}
       </span>
     );
@@ -3127,64 +3156,34 @@ export default function AdminDashboard({
   return (
     <div id="admin-dashboard" className="space-y-6 w-full">
 
-      {/* Banderola Superior de Pestañas Interiores (Multi-Tab Admin) */}
-      {openTabs && openTabs.length > 0 && (
-        <div className="w-full bg-[#FFFDF6] p-2 rounded-xl border border-[#E2E8F0] shadow-xs flex items-center gap-1.5 mb-2 overflow-x-auto touch-pan-x flex-nowrap pb-1 scrollbar-none">
-          <div className="text-[10px] font-black uppercase text-slate-400 tracking-wider px-2 border-r border-slate-200 mr-1">
-            Pestañas Activas:
-          </div>
-          {openTabs.filter(t => t !== 'calidad' && t !== 'anuncios' && t !== 'horarios' && t !== 'supabase').map((t) => {
-            const isActive = activeTab === t || (t === 'empleados' && (activeTab === 'horarios' || activeTab === 'calidad')) || (t === 'productos' && activeTab === 'anuncios');
-            const labelMap: Record<AdminTab, string> = {
-              tareas: 'Tareas Diarias',
-              productos: 'Ventas Sugeridas',
-              inventario: 'Inventario',
-              horarios: 'Trabajadores',
-              gastos: 'Gastos',
-              calidad: 'Trabajadores',
-              anuncios: 'Ventas Sugeridas',
-              empleados: 'Trabajadores',
-              ventas: 'POS y Reportes',
-              tendencia: 'Tendencia',
-              financieros: 'Financieros',
-              supabase: 'Auditoría Supabase'
-            };
-            return (
-              <div
-                key={t}
-                onClick={() => setActiveTab && setActiveTab(t)}
-                className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer select-none ${
-                  isActive
-                    ? 'bg-[#4B9CD3] text-white shadow-xs'
-                    : 'bg-white text-[#2C3E50] border border-[#E2E8F0] hover:bg-[#EBF5FB] hover:text-[#4B9CD3]'
-                }`}
-              >
-                <span>{labelMap[t] || t}</span>
-                {openTabs.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (onCloseTab) onCloseTab(t);
-                    }}
-                    className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-black transition-all ${
-                      isActive
-                        ? 'bg-white/20 hover:bg-white/40 text-white'
-                        : 'bg-slate-100 hover:bg-red-100 hover:text-red-700 text-slate-500'
-                    }`}
-                    title="Cerrar pestaña"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            );
-          })}
+      {/* CONTENIDO DE TABS */}
+      <div className="w-full space-y-6">
+
+      {isAdmin && isTabOpen('escribir_hoy') && (
+        <div className={activeTab === 'escribir_hoy' ? 'w-full' : 'hidden'}>
+          <ClientesParaEscribirHoy
+            mensajes={mensajesSugeridosHoy}
+            loading={cargandoMensajesHoy}
+            loadError={errorMensajesHoy}
+            onRefresh={() => onRefreshMensajesHoy?.()}
+            onRemoveMensaje={(id) => onRemoveMensajeHoy?.(id)}
+          />
         </div>
       )}
 
-      {/* CONTENIDO DE TABS */}
-      <div className="w-full space-y-6">
+      {isAdmin && isTabOpen('marketing') && (
+        <div className={activeTab === 'marketing' ? 'w-full' : 'hidden'}>
+          <MarketingModule
+            ideas={ideasMarketing}
+            loading={cargandoIdeasMarketing}
+            loadError={errorIdeasMarketing}
+            onRefresh={() => onRefreshIdeasMarketing?.()}
+            onUpdateIdeaEstado={(id, estado, nota) =>
+              onUpdateIdeaMarketingEstado?.(id, estado, nota)
+            }
+          />
+        </div>
+      )}
 
       {isTabOpen('ventas') && (
         <div className={activeTab === 'ventas' ? 'w-full space-y-6' : 'hidden'}>
@@ -3373,78 +3372,176 @@ export default function AdminDashboard({
         return (
           <div className="space-y-6 w-full" id="ventas-dashboard-tab-panel">
             
-            {/* BARRA DE NAVEGACIÓN SUB-PESTAÑAS (RESUMEN DE VENTAS / FIDELIZACIÓN / TARJETAS REGALO) */}
-            <div className="grid grid-cols-3 bg-[#EBF5FB] p-1.5 rounded-2xl gap-1.5 border border-[#AED6F1] w-full shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-              <button
-                type="button"
-                onClick={() => setVentasSubTab('reportes')}
-                className={`py-2.5 px-2 text-[13px] sm:text-[13.5px] leading-snug rounded-xl transition-all cursor-pointer text-center ${
-                  ventasSubTab === 'reportes'
-                    ? 'bg-[#4B9CD3] text-white shadow-[0_3px_10px_rgba(15,23,42,0.12)] font-semibold'
-                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/45 font-medium'
-                }`}
-              >
-                Resumen de Ventas
-              </button>
-              <button
-                type="button"
-                onClick={() => setVentasSubTab('fidelizacion')}
-                className={`py-2.5 px-2 text-[13px] sm:text-[13.5px] leading-snug rounded-xl transition-all cursor-pointer text-center ${
-                  ventasSubTab === 'fidelizacion'
-                    ? 'bg-[#4B9CD3] text-white shadow-[0_3px_10px_rgba(15,23,42,0.12)] font-semibold'
-                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/45 font-medium'
-                }`}
-              >
-                Fidelización
-              </button>
-              <button
-                type="button"
-                onClick={() => setVentasSubTab('tarjetas_regalo')}
-                className={`py-2.5 px-2 text-[13px] sm:text-[13.5px] leading-snug rounded-xl transition-all cursor-pointer text-center ${
-                  ventasSubTab === 'tarjetas_regalo'
-                    ? 'bg-[#4B9CD3] text-white shadow-[0_3px_10px_rgba(15,23,42,0.12)] font-semibold'
-                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/45 font-medium'
-                }`}
-              >
-                Tarjetas Regalo
-              </button>
+            {/* BARRA DE SUB-PESTAÑAS CON SUBRAYADO + SELECTOR ÚNICO DE PERIODO ARRIBA */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200">
+              <div className="flex items-center gap-6 overflow-x-auto scrollbar-none">
+                <button
+                  type="button"
+                  onClick={() => setVentasSubTab('reportes')}
+                  className={`relative pb-2.5 text-[14px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    ventasSubTab === 'reportes'
+                      ? 'text-[#4B9CD3] font-semibold'
+                      : 'text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  Resumen de Ventas
+                  {ventasSubTab === 'reportes' && (
+                    <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVentasSubTab('fidelizacion')}
+                  className={`relative pb-2.5 text-[14px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    ventasSubTab === 'fidelizacion'
+                      ? 'text-[#4B9CD3] font-semibold'
+                      : 'text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  Fidelización
+                  {ventasSubTab === 'fidelizacion' && (
+                    <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVentasSubTab('tarjetas_regalo')}
+                  className={`relative pb-2.5 text-[14px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    ventasSubTab === 'tarjetas_regalo'
+                      ? 'text-[#4B9CD3] font-semibold'
+                      : 'text-slate-500 hover:text-slate-900 font-medium'
+                  }`}
+                >
+                  Tarjetas Regalo
+                  {ventasSubTab === 'tarjetas_regalo' && (
+                    <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />
+                  )}
+                </button>
+              </div>
+
+              {ventasSubTab === 'reportes' && (() => {
+                const todayStrLocal = getLocalDateString();
+                const days7Ago = getBogotaDateDaysAgo(7);
+                const days15Ago = getBogotaDateDaysAgo(15);
+                const firstDayMonth = getBogotaFirstDayOfMonth();
+                const isHoy = salesStartDate === todayStrLocal && salesEndDate === todayStrLocal && chartView === '7days';
+                const is7d = salesStartDate === days7Ago && salesEndDate === todayStrLocal && chartView === '7days';
+                const is15d = salesStartDate === days15Ago && salesEndDate === todayStrLocal && chartView === '15days';
+                const isMes = salesStartDate === firstDayMonth && salesEndDate === todayStrLocal && chartView === 'monthly';
+                const isMensual = !salesStartDate && chartView === 'monthly';
+                return (
+                  <div className="flex items-center gap-4 overflow-x-auto scrollbar-none pb-2 sm:pb-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesStartDate(todayStrLocal);
+                        setSalesEndDate(todayStrLocal);
+                        setChartView('7days');
+                      }}
+                      className={`relative pb-2.5 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isHoy ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                      }`}
+                    >
+                      Hoy
+                      {isHoy && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesStartDate(days7Ago);
+                        setSalesEndDate(todayStrLocal);
+                        setChartView('7days');
+                      }}
+                      className={`relative pb-2.5 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        is7d ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                      }`}
+                    >
+                      7 días
+                      {is7d && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesStartDate(days15Ago);
+                        setSalesEndDate(todayStrLocal);
+                        setChartView('15days');
+                      }}
+                      className={`relative pb-2.5 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        is15d ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                      }`}
+                    >
+                      15 días
+                      {is15d && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesStartDate(firstDayMonth);
+                        setSalesEndDate(todayStrLocal);
+                        setChartView('monthly');
+                      }}
+                      className={`relative pb-2.5 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isMes ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                      }`}
+                    >
+                      Este mes
+                      {isMes && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSalesStartDate('');
+                        setSalesEndDate(todayStrLocal);
+                        setChartView('monthly');
+                      }}
+                      className={`relative pb-2.5 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        isMensual ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+                      }`}
+                    >
+                      Mes tras mes
+                      {isMensual && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             {ventasSubTab === 'tarjetas_regalo' ? (
               /* VISTA DE TARJETAS REGALOS Y CÓDIGOS REDIMIBLES */
-              <div className="space-y-6 w-full animate-in fade-in duration-200">
-              {/* Header & KPI Summary Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
-                <div className="bg-[#FFFDF6] p-4 rounded-xl border border-[#E2E8F0] shadow-2xs space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Total Emitido</span>
-                  <p className="text-xl font-extrabold text-[#2C3E50]">{formatMoney((tarjetasRegalo || []).reduce((sum, c) => sum + Number(c.monto_inicial || 0), 0))}</p>
-                  <span className="text-[10px] font-bold text-slate-500">{(tarjetasRegalo || []).length} tarjetas creadas</span>
-                </div>
-                <div className="bg-[#FFFDF6] p-4 rounded-xl border border-emerald-200 shadow-2xs space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-emerald-600 tracking-wider">Saldo Disponible Activo</span>
-                  <p className="text-xl font-extrabold text-emerald-700">{formatMoney((tarjetasRegalo || []).filter(c => c.estado === 'activa').reduce((sum, c) => sum + Number(c.saldo_actual || 0), 0))}</p>
-                  <span className="text-[10px] font-bold text-emerald-600">{(tarjetasRegalo || []).filter(c => c.estado === 'activa').length} tarjetas activas</span>
-                </div>
-                <div className="bg-[#FFFDF6] p-4 rounded-xl border border-[#E2E8F0] shadow-2xs space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider">Monto Canjeado</span>
-                  <p className="text-xl font-extrabold text-slate-700">{formatMoney((tarjetasRegalo || []).reduce((sum, c) => sum + (Number(c.monto_inicial || 0) - Number(c.saldo_actual || 0)), 0))}</p>
-                  <span className="text-[10px] font-bold text-slate-500">{(tarjetasRegalo || []).filter(c => c.estado === 'canjeada').length} tarjetas canjeadas totalmente</span>
-                </div>
-                <div className="bg-[#FFFDF6] p-4 rounded-xl border border-amber-200 shadow-2xs space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-amber-700 tracking-wider">Inactivas / Agotadas</span>
-                  <p className="text-xl font-extrabold text-amber-800">{(tarjetasRegalo || []).filter(c => c.estado !== 'activa').length}</p>
-                  <span className="text-[10px] font-bold text-amber-600">Completadas o dadas de baja</span>
+              <div className="space-y-6 w-full">
+              {/* Resumen de Tarjetas Regalo (un solo bloque blanco con separadores finos) */}
+              <div className="bg-white border border-slate-200 rounded-[8px] p-5">
+                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                  <div className="py-2 sm:py-0 sm:pr-5">
+                    <span className="block text-[13px] text-slate-500">Total emitido</span>
+                    <p className="text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">{formatMoney((tarjetasRegalo || []).reduce((sum, c) => sum + Number(c.monto_inicial || 0), 0))}</p>
+                    <span className="text-[12px] text-slate-500">{(tarjetasRegalo || []).length} tarjetas</span>
+                  </div>
+                  <div className="py-2 sm:py-0 sm:px-5">
+                    <span className="block text-[13px] text-slate-500">Saldo disponible</span>
+                    <p className="text-[20px] font-semibold text-emerald-700 mt-1 tabular-nums">{formatMoney((tarjetasRegalo || []).filter(c => c.estado === 'activa').reduce((sum, c) => sum + Number(c.saldo_actual || 0), 0))}</p>
+                    <span className="text-[12px] text-slate-500">{(tarjetasRegalo || []).filter(c => c.estado === 'activa').length} activas</span>
+                  </div>
+                  <div className="py-2 sm:py-0 sm:px-5">
+                    <span className="block text-[13px] text-slate-500">Monto canjeado</span>
+                    <p className="text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">{formatMoney((tarjetasRegalo || []).reduce((sum, c) => sum + (Number(c.monto_inicial || 0) - Number(c.saldo_actual || 0)), 0))}</p>
+                    <span className="text-[12px] text-slate-500">{(tarjetasRegalo || []).filter(c => c.estado === 'canjeada').length} canjeadas</span>
+                  </div>
+                  <div className="py-2 sm:py-0 sm:pl-5">
+                    <span className="block text-[13px] text-slate-500">Inactivas o agotadas</span>
+                    <p className="text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">{(tarjetasRegalo || []).filter(c => c.estado !== 'activa').length}</p>
+                    <span className="text-[12px] text-slate-500">Sin saldo o dadas de baja</span>
+                  </div>
                 </div>
               </div>
 
               {/* Formulario para Crear Nueva Tarjeta Regalo */}
-              <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-xs space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="bg-white border border-slate-200 rounded-[8px] p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                   <div>
-                    <h3 className="text-base font-extrabold text-[#2C3E50]">
-                      Crear Nueva Tarjeta Regalo / Bono Redimible
+                    <h3 className="text-base font-semibold text-slate-900">
+                      Nueva tarjeta regalo
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">Genera un código numérico con saldo prepagado que el cliente puede canjear en la caja POS.</p>
                   </div>
                 </div>
 
@@ -3751,71 +3848,72 @@ export default function AdminDashboard({
                   </div>
                 </div>
 
-                {/* Métricas Clave */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
-                  <div className="bg-[#FFFDF6] border border-[#E2E8F0] p-4 rounded-xl space-y-1">
-                    <span className="text-[10px] font-black uppercase text-[#4B9CD3] tracking-wider block">
-                      Total de Clientes
+                {/* Métricas Clave (fila con separadores finos, sin tarjetas internas) */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 border-y border-slate-200 py-4 w-full">
+                  <div className="py-2 sm:py-0 sm:pr-5">
+                    <span className="text-[13px] text-slate-500 block">
+                      Total de clientes
                     </span>
-                    <p className="text-2xl font-black text-[#2C3E50]">{totalClientesCount}</p>
-                    <p className="text-[11px] text-slate-500 font-medium">Clientes registrados en base de datos</p>
+                    <p className="text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">{totalClientesCount}</p>
                   </div>
 
-                  <div className="bg-[#FFFDF6] border border-[#E2E8F0] p-4 rounded-xl space-y-1">
-                    <span className="text-[10px] font-black uppercase text-[#4B9CD3] tracking-wider block">
-                      Clientes Recurrentes
+                  <div className="py-2 sm:py-0 sm:px-5">
+                    <span className="text-[13px] text-slate-500 block">
+                      Clientes recurrentes
                     </span>
-                    <p className="text-2xl font-black text-[#2C3E50]">{recurrentesCount}</p>
-                    <p className="text-[11px] text-slate-500 font-medium">Clientes con más de 3 compras acumuladas</p>
+                    <p className="text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">{recurrentesCount}</p>
                   </div>
 
-                  <div className="bg-[#FFFDF6] border border-[#E2E8F0] p-4 rounded-xl space-y-1">
-                    <span className="text-[10px] font-black uppercase text-[#4B9CD3] tracking-wider block">
-                      Ticket Promedio por Cliente
+                  <div className="py-2 sm:py-0 sm:pl-5">
+                    <span className="text-[13px] text-slate-500 block">
+                      Ticket promedio por cliente
                     </span>
-                    <p className="text-2xl font-black text-[#4B9CD3]">{formatMoney(ticketPromedioCliente)}</p>
-                    <p className="text-[11px] text-slate-500 font-medium">Consumo acumulado promedio por usuario</p>
+                    <p className="text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">{formatMoney(ticketPromedioCliente)}</p>
                   </div>
                 </div>
 
-                {/* Filtros de Segmentación y Búsqueda */}
-                <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 pt-2 w-full">
-                  <div className="flex flex-wrap bg-[#EBF5FB] p-1 rounded-lg gap-1 border border-[#AED6F1]">
+                {/* Filtros de Segmentación y Búsqueda encima de la tabla */}
+                <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3 pt-1 border-b border-slate-200 pb-3 w-full">
+                  <div className="flex items-center gap-5 overflow-x-auto scrollbar-none">
                     <button
                       type="button"
                       onClick={() => setClienteSegmentoFilter('todos')}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                        clienteSegmentoFilter === 'todos' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`relative pb-2 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        clienteSegmentoFilter === 'todos' ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
                       }`}
                     >
                       Todos ({allClientes.length})
+                      {clienteSegmentoFilter === 'todos' && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setClienteSegmentoFilter('frecuentes')}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                        clienteSegmentoFilter === 'frecuentes' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`relative pb-2 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        clienteSegmentoFilter === 'frecuentes' ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
                       }`}
                     >
-                      Top / Frecuentes
+                      Frecuentes
+                      {clienteSegmentoFilter === 'frecuentes' && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setClienteSegmentoFilter('inactivos')}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                        clienteSegmentoFilter === 'inactivos' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`relative pb-2 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        clienteSegmentoFilter === 'inactivos' ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
                       }`}
                     >
                       Inactivos (&gt;30 días)
+                      {clienteSegmentoFilter === 'inactivos' && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
                     </button>
                     <button
                       type="button"
                       onClick={() => setClienteSegmentoFilter('nuevos')}
-                      className={`text-xs font-bold px-3 py-1.5 rounded-md transition-all cursor-pointer ${
-                        clienteSegmentoFilter === 'nuevos' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      className={`relative pb-2 text-[13px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                        clienteSegmentoFilter === 'nuevos' ? 'text-[#4B9CD3] font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
                       }`}
                     >
-                      Nuevos del Mes
+                      Nuevos del mes
+                      {clienteSegmentoFilter === 'nuevos' && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#4B9CD3]" />}
                     </button>
                   </div>
 
@@ -3825,21 +3923,21 @@ export default function AdminDashboard({
                       value={clienteSearch}
                       onChange={(e) => setClienteSearch(e.target.value)}
                       placeholder="Buscar por nombre o teléfono..."
-                      className="w-full text-xs px-3 py-2 border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#4B9CD3] font-medium text-[#2C3E50] bg-white"
+                      className="w-full text-xs px-3 py-2 border border-slate-200 rounded-[6px] focus:outline-none focus:ring-1 focus:ring-[#4B9CD3] font-normal text-slate-900 bg-white"
                     />
                   </div>
                 </div>
 
                 {/* Tabla de Clientes Registrados */}
-                <div className="overflow-x-auto border border-[#E2E8F0] rounded-xl w-full">
+                <div className="overflow-x-auto w-full">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-[#FFFDF6] border-b border-[#E2E8F0] text-[#2C3E50] uppercase font-black tracking-wider text-[10px]">
-                        <th className="p-3">Nombre del Cliente</th>
-                        <th className="p-3">Teléfono Móvil</th>
-                        <th className="p-3">Total Compras ($)</th>
-                        <th className="p-3">Frecuencia de Visita</th>
-                        <th className="p-3">Última Fecha de Compra</th>
+                      <tr className="border-b border-slate-200 text-slate-500 font-medium text-[12px]">
+                        <th className="py-2.5 px-3">Nombre del cliente</th>
+                        <th className="py-2.5 px-3">Teléfono</th>
+                        <th className="py-2.5 px-3">Total compras</th>
+                        <th className="py-2.5 px-3">Frecuencia de visita</th>
+                        <th className="py-2.5 px-3">Última compra</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -3905,7 +4003,7 @@ export default function AdminDashboard({
                         })
                       ) : (
                         <tr>
-                          <td colSpan={5} className="p-8 text-center text-slate-400 font-semibold">
+                          <td colSpan={5} className="p-8 text-center text-slate-500 text-[14px] font-normal">
                             No se encontraron clientes registrados para esta búsqueda o filtro.
                           </td>
                         </tr>
@@ -3919,147 +4017,106 @@ export default function AdminDashboard({
               /* VISTA DE REPORTES DE VENTAS & CATÁLOGO POS ORIGINAL */
               <>
               <div className="flex flex-col gap-5 w-full">
-                <div className="w-full bg-white border border-slate-200/80 rounded-[24px] p-4 sm:p-6 shadow-[0_4px_24px_rgba(15,23,42,0.045)] space-y-3.5 flex flex-col">
-                  {/* KPIs DE VENTAS (DISEÑO EDITORIAL LIMPIO) */}
-                  <div className="space-y-3.5">
-                    {/* TOTAL VENDIDO DESTACADO DE PRIMERO (ANCHO COMPLETO) */}
-                    <div className="bg-[#EBF5FB]/60 border border-[#AED6F1] py-4 px-4 rounded-2xl text-center w-full">
-                      <span className="block text-[13px] font-medium text-slate-600">Total Vendido</span>
-                      <span className="text-[22px] sm:text-[26px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                        {formatMoney(totalFilteredAmount)}
+                {/* RESUMEN DE VENTAS: UN SOLO BLOQUE BLANCO, SIN CAJAS DE COLOR */}
+                <div className="w-full bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6">
+                  {/* Total Vendido grande (40px, texto principal) arriba a la izquierda, sin caja */}
+                  <div className="text-left">
+                    <span className="block text-[13px] font-normal text-slate-500">Total Vendido</span>
+                    <span className="block text-[40px] leading-none font-semibold text-slate-900 mt-2 tracking-tight tabular-nums">
+                      {formatMoney(totalFilteredAmount)}
+                    </span>
+                  </div>
+
+                  {/* Medios de pago en una fila de texto separados por líneas finas */}
+                  <div className="border-t border-slate-200 mt-6 pt-5 grid grid-cols-2 sm:grid-cols-5 gap-y-4 sm:gap-y-0 sm:divide-x divide-slate-200">
+                    <div className="pr-3 sm:pr-4">
+                      <span className="block text-[13px] font-normal text-slate-500">Efectivo</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {formatMoney(totalEfectivoFiltered)}
                       </span>
                     </div>
-
-                    {/* KPI DESGLOSE MEDIOS DE PAGO */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-                        <span className="block text-[12.5px] font-medium text-slate-500">Efectivo</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {formatMoney(totalEfectivoFiltered)}
-                        </span>
-                      </div>
-                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-                        <span className="block text-[12.5px] font-medium text-slate-500">Tarjeta (Datáfono)</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {formatMoney(totalTarjetaFiltered)}
-                        </span>
-                      </div>
-                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-                        <span className="block text-[12.5px] font-medium text-slate-500">Transferencia</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {formatMoney(totalTransferenciaFiltered)}
-                        </span>
-                      </div>
-                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-                        <span className="block text-[12.5px] font-medium text-slate-500">Rappi</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {formatMoney(totalRappiFiltered)}
-                        </span>
-                      </div>
+                    <div className="pl-3 sm:px-4 border-l sm:border-l-0 border-slate-200">
+                      <span className="block text-[13px] font-normal text-slate-500">Tarjeta (Datáfono)</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {formatMoney(totalTarjetaFiltered)}
+                      </span>
                     </div>
+                    <div className="pr-3 sm:px-4">
+                      <span className="block text-[13px] font-normal text-slate-500">Transferencia</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {formatMoney(totalTransferenciaFiltered)}
+                      </span>
+                    </div>
+                    <div className="pl-3 sm:px-4 border-l sm:border-l-0 border-slate-200">
+                      <span className="block text-[13px] font-normal text-slate-500">Rappi</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {formatMoney(totalRappiFiltered)}
+                      </span>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-200 sm:pl-4">
+                      <span className="block text-[13px] font-normal text-slate-500">Tarjeta Regalo</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {formatMoney(totalTarjetaRegaloFiltered)}
+                      </span>
+                    </div>
+                  </div>
 
-                    {/* KPIs DEL RANGO FILTRADO */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      <div className="bg-[#FFF5F7] border border-pink-200/90 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
-                        <span className="block text-[12.5px] font-medium text-pink-600">Tarjeta Regalo</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {formatMoney(totalTarjetaRegaloFiltered)}
-                        </span>
-                      </div>
-
-                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-                        <span className="block text-[12.5px] font-medium text-slate-500">Tickets Emitidos</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {filteredSales.length} trans.
-                        </span>
-                      </div>
-
-                      <div className="bg-white border border-slate-200/80 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-                        <span className="block text-[12.5px] font-medium text-slate-500">Ticket Promedio</span>
-                        <span className="text-[18px] sm:text-[20px] font-semibold text-[#4B9CD3] mt-1 block tracking-tight tabular-nums">
-                          {formatMoney(ticketPromedio)}
-                        </span>
-                      </div>
-
-                      <div className="bg-amber-50 border border-amber-200 py-3.5 px-3 rounded-2xl text-center shadow-[0_1px_4px_rgba(15,23,42,0.02)]">
-                        <span className="block text-[12.5px] font-medium text-amber-800">Vendedor Estrella</span>
-                        <span className="text-[16px] sm:text-[17px] font-semibold text-amber-950 mt-1.5 block truncate" title={starSellerName}>
-                          {starSellerName}
-                        </span>
-                      </div>
+                  {/* Tickets, ticket promedio y vendedor estrella en otra fila igual */}
+                  <div className="border-t border-slate-200 mt-5 pt-5 grid grid-cols-1 sm:grid-cols-3 gap-y-4 sm:gap-y-0 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+                    <div className="pb-3 sm:pb-0 sm:pr-5">
+                      <span className="block text-[13px] font-normal text-slate-500">Tickets emitidos</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {filteredSales.length} {filteredSales.length === 1 ? 'venta' : 'ventas'}
+                      </span>
+                    </div>
+                    <div className="py-3 sm:py-0 sm:px-5">
+                      <span className="block text-[13px] font-normal text-slate-500">Ticket promedio</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 tabular-nums">
+                        {formatMoney(ticketPromedio)}
+                      </span>
+                    </div>
+                    <div className="pt-3 sm:pt-0 sm:pl-5">
+                      <span className="block text-[13px] font-normal text-slate-500">Vendedor estrella</span>
+                      <span className="block text-[20px] font-semibold text-slate-900 mt-1 truncate" title={starSellerName}>
+                        {starSellerName}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                {/* PANEL DE TENDENCIAS DE VENTAS (SEGUNDO) */}
-                <div className="bg-white border border-slate-200/80 rounded-[24px] p-5 sm:p-6 shadow-[0_4px_24px_rgba(15,23,42,0.045)]">
-                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-4 mb-4">
-                    <div>
-                      <h3 className="text-[17px] sm:text-[18px] font-semibold text-slate-900 tracking-tight flex items-center gap-2.5">
-                        <BarChart3 className="w-5 h-5 text-[#4B9CD3] shrink-0" />
-                        <span>Panel de Tendencias de Ventas</span>
-                      </h3>
-                      <p className="text-[13px] sm:text-[13.5px] text-slate-500 mt-1 leading-relaxed">
-                        Visualiza el comportamiento de ventas por rango temporal o comparativas mensuales.
-                      </p>
-                    </div>
-
-                    <div className="flex bg-[#EBF5FB] p-1 rounded-2xl gap-1 border border-[#AED6F1] self-stretch md:self-auto">
-                      <button
-                        type="button"
-                        onClick={() => setChartView('7days')}
-                        className={`flex-1 md:flex-initial text-[12.5px] px-3 py-2 rounded-xl transition-all cursor-pointer ${
-                          chartView === '7days' ? 'bg-[#4B9CD3] text-white font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-medium'
-                        }`}
-                      >
-                        Últimos 7 Días
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setChartView('15days')}
-                        className={`flex-1 md:flex-initial text-[12.5px] px-3 py-2 rounded-xl transition-all cursor-pointer ${
-                          chartView === '15days' ? 'bg-[#4B9CD3] text-white font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-medium'
-                        }`}
-                      >
-                        Últimos 15 Días
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setChartView('monthly')}
-                        className={`flex-1 md:flex-initial text-[12.5px] px-3 py-2 rounded-xl transition-all cursor-pointer ${
-                          chartView === 'monthly' ? 'bg-[#4B9CD3] text-white font-semibold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-medium'
-                        }`}
-                      >
-                        Mes tras Mes
-                      </button>
-                    </div>
+                {/* PANEL DE TENDENCIAS DE VENTAS */}
+                <div className="bg-white border border-slate-200 rounded-[8px] p-5 sm:p-6">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+                    <h3 className="text-[16px] font-semibold text-slate-900">
+                      Tendencia de ventas
+                    </h3>
                   </div>
 
-                  {/* Renderizado de Gráfico de Barras y Líneas Dinámico en SVG (Permite desplazamiento horizontal en móviles y tabletas) */}
+                  {/* Gráfico de Barras sin borde punteado ni tipografía monoespaciada */}
                   <div className="w-full overflow-x-auto touch-pan-x pb-2 scrollbar-thin">
-                    <div className={`h-64 ${chartData.length <= 4 ? 'min-w-full' : 'min-w-[620px] sm:min-w-full'} bg-slate-50/50 rounded-xl border border-dashed border-slate-200/80 p-4 relative flex flex-col justify-between`}>
+                    <div className={`h-64 ${chartData.length <= 4 ? 'min-w-full' : 'min-w-[620px] sm:min-w-full'} pt-2 px-2 relative flex flex-col justify-between`}>
                       <div className="flex-1 flex items-end justify-between gap-2.5 pt-4 px-2">
                         {chartData.map((d, index) => {
                           const pct = (d.value / maxVal) * 100;
                           return (
                             <div key={index} className="flex-1 flex flex-col items-center group relative h-full justify-end">
-                              {/* Total de venta del día (ARRIBA DE LA BARRA - SIEMPRE VISIBLE) */}
-                              <div className="text-[10px] font-black text-[#2C3E50] mb-1 font-mono tracking-tight text-center whitespace-nowrap bg-white/95 px-1.5 py-0.5 rounded-md border border-slate-200/80 shadow-2xs z-10">
+                              {/* Total de venta del día (misma tipografía del resto, tabular-nums) */}
+                              <div className="text-[11px] font-medium text-slate-700 mb-1.5 tracking-tight text-center whitespace-nowrap tabular-nums z-10">
                                 {formatMoney(d.value)}
                               </div>
 
                               {/* Columna de la barra */}
                               <div 
                                 style={{ height: `${Math.max(pct, 4)}%` }}
-                                className="w-full max-w-[48px] bg-[#4B9CD3] rounded-t-md hover:brightness-105 transition-all duration-300 relative flex items-start justify-center shadow-2xs"
+                                className="w-full max-w-[44px] bg-[#4B9CD3] rounded-t-[4px] hover:opacity-90 transition-opacity duration-200 relative flex items-start justify-center"
                               />
 
                               {/* Label de fecha */}
-                              <span className="text-[10px] text-slate-600 font-bold mt-2 truncate max-w-full">
+                              <span className="text-[11px] text-slate-500 font-medium mt-2 truncate max-w-full">
                                 {d.label}
                               </span>
                               {chartView === 'monthly' && (
-                                <span className="text-[9px] text-slate-400 font-semibold whitespace-nowrap">
+                                <span className="text-[11px] text-slate-500 whitespace-nowrap">
                                   {d.count} {d.count === 1 ? 'venta' : 'ventas'}
                                 </span>
                               )}
@@ -4072,40 +4129,124 @@ export default function AdminDashboard({
                       <div className="w-full h-px bg-slate-200 mt-1"></div>
 
                       {/* Gridlines indicativos de fondo */}
-                      <div className="absolute left-4 right-4 top-1/4 h-px border-t border-slate-100 pointer-events-none"></div>
-                      <div className="absolute left-4 right-4 top-2/4 h-px border-t border-slate-100 pointer-events-none"></div>
-                      <div className="absolute left-4 right-4 top-3/4 h-px border-t border-slate-100 pointer-events-none"></div>
+                      <div className="absolute left-2 right-2 top-1/4 h-px border-t border-slate-100 pointer-events-none"></div>
+                      <div className="absolute left-2 right-2 top-2/4 h-px border-t border-slate-100 pointer-events-none"></div>
+                      <div className="absolute left-2 right-2 top-3/4 h-px border-t border-slate-100 pointer-events-none"></div>
                     </div>
                   </div>
                 </div>
 
-                {/* TABLA / LOG DE TRANSACCIONES AUDITABLES (TERCERO) */}
-                <div className="w-full border border-slate-200 rounded-xl overflow-hidden shadow-xs bg-white">
-                  <div className="p-3 bg-slate-50/70 border-b border-slate-200 flex justify-between items-center">
-                    <h4 className="font-bold text-xs text-[#2C3E50]">
-                      Historial de transacciones del día
+                {/* HISTORIAL DE TRANSACCIONES CON FILTROS ENCIMA DE LA TABLA */}
+                <div className="w-full bg-white border border-slate-200 rounded-[8px] overflow-hidden">
+                  <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                    <h4 className="font-semibold text-[16px] text-slate-900">
+                      Historial de transacciones
                     </h4>
-                    <span className="text-[11px] font-semibold bg-[#EBF5FB] text-[#4B9CD3] px-2.5 py-0.5 rounded-full border border-[#AED6F1]">
-                      {filteredSales.length} Registro(s)
+                    <span className="text-[13px] text-slate-500 tabular-nums">
+                      {filteredSales.length} {filteredSales.length === 1 ? 'venta' : 'ventas'}
                     </span>
                   </div>
+
+                  {/* Filtros encima de la tabla (dentro del mismo bloque, sin tarjeta anidada) */}
+                  <div className="px-5 py-4 border-b border-slate-200 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block text-[12px] font-medium text-slate-500 mb-1">Fecha de inicio</label>
+                        <input
+                          type="date"
+                          value={salesStartDate}
+                          onChange={(e) => setSalesStartDate(e.target.value)}
+                          className="w-full text-xs px-2.5 py-2 border border-slate-200 rounded-[6px] bg-white text-slate-900"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[12px] font-medium text-slate-500 mb-1">Fecha de término</label>
+                        <input
+                          type="date"
+                          value={salesEndDate}
+                          onChange={(e) => setSalesEndDate(e.target.value)}
+                          className="w-full text-xs px-2.5 py-2 border border-slate-200 rounded-[6px] bg-white text-slate-900"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[12px] font-medium text-slate-500 mb-1">Vendedor</label>
+                        <select
+                          value={salesSeller}
+                          onChange={(e) => setSalesSeller(e.target.value)}
+                          className="w-full text-xs px-2.5 py-2 border border-slate-200 rounded-[6px] bg-white text-slate-900"
+                        >
+                          <option value="">Todos</option>
+                          {usuarios.map(u => (
+                            <option key={u.id} value={u.id}>{u.nombre} ({u.rol === 'admin' ? 'Admin' : 'Staff'})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[12px] font-medium text-slate-500 mb-1">Medio de pago</label>
+                        <select
+                          value={salesPaymentMethod}
+                          onChange={(e) => setSalesPaymentMethod(e.target.value)}
+                          className="w-full text-xs px-2.5 py-2 border border-slate-200 rounded-[6px] bg-white text-slate-900"
+                        >
+                          <option value="">Todos</option>
+                          <option value="efectivo">Efectivo</option>
+                          <option value="tarjeta">Tarjeta (Datáfono)</option>
+                          <option value="transferencia">Transferencia</option>
+                          <option value="rappi">Rappi</option>
+                          <option value="tarjeta_regalo">Tarjeta Regalo</option>
+                          <option value="mixto">Pago mixto</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <div className="flex-1">
+                        <input
+                          type="text"
+                          placeholder="Buscar por vendedor, producto o código..."
+                          value={salesSearch}
+                          onChange={(e) => setSalesSearch(e.target.value)}
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-[6px] bg-white text-slate-900"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const todayStr = getLocalDateString();
+                          setSalesStartDate(todayStr);
+                          setSalesEndDate(todayStr);
+                          setSalesSeller('');
+                          setSalesSearch('');
+                          setSalesPaymentMethod('');
+                          setChartView('7days');
+                        }}
+                        className="border border-slate-200 text-slate-700 px-3.5 py-2 text-xs font-medium rounded-[6px] hover:bg-slate-50 bg-white transition-colors cursor-pointer"
+                      >
+                        Limpiar
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="overflow-x-auto w-full">
                     <table className="w-full text-xs text-left text-slate-600">
-                      <thead className="bg-slate-50/70 text-slate-600 text-[11px] font-semibold border-b border-slate-200">
+                      <thead className="text-slate-500 text-[12px] font-medium border-b border-slate-200">
                         <tr>
-                          <th className="px-4 py-3">Hora y Fecha</th>
+                          <th className="px-4 py-3">Hora y fecha</th>
                           <th className="px-4 py-3">Colaborador</th>
-                          <th className="px-4 py-3">Cliente (Teléfono/Nombre)</th>
-                          <th className="px-4 py-3">Productos Vendidos</th>
-                          <th className="px-4 py-3 text-center">Medio de Pago</th>
-                          <th className="px-4 py-3 text-right">Monto Total</th>
+                          <th className="px-4 py-3">Cliente</th>
+                          <th className="px-4 py-3">Productos vendidos</th>
+                          <th className="px-4 py-3 text-center">Medio de pago</th>
+                          <th className="px-4 py-3 text-right">Monto total</th>
                           <th className="px-4 py-3 text-center">Acciones</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {filteredSales.length === 0 ? (
                           <tr>
-                            <td colSpan={7} className="text-center py-12 text-slate-400 font-medium">
+                            <td colSpan={7} className="text-center py-12 text-slate-500 text-[14px] font-normal">
                               Ninguna venta coincide con los criterios de filtrado.
                             </td>
                           </tr>
@@ -4115,22 +4256,22 @@ export default function AdminDashboard({
                             return (
                               <tr key={v.id} className={`transition-colors ${isAnulada ? 'bg-red-50/30' : 'hover:bg-slate-50/60 bg-white'}`}>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <span className="font-bold text-slate-800 block">{v.hora}</span>
-                                  <span className="block text-[10px] text-slate-400">{v.fecha}</span>
+                                  <span className="font-semibold text-slate-900 block tabular-nums">{v.hora}</span>
+                                  <span className="block text-[11px] text-slate-500 tabular-nums">{v.fecha}</span>
                                 </td>
-                                <td className="px-4 py-3 whitespace-nowrap font-medium text-slate-700">
+                                <td className="px-4 py-3 whitespace-nowrap font-medium text-slate-800">
                                   {v.vendedor_nombre}
                                 </td>
                                 <td className="px-4 py-3 whitespace-nowrap">
-                                  <span className="font-extrabold text-[#2C3E50] block">{v.cliente_nombre || 'Cliente General'}</span>
-                                  <span className="block text-[10px] font-semibold text-[#4B9CD3]">{v.cliente_telefono || 'Sin teléfono'}</span>
+                                  <span className="font-medium text-slate-900 block">{v.cliente_nombre || 'Cliente General'}</span>
+                                  <span className="block text-[11px] text-slate-500 tabular-nums">{v.cliente_telefono || 'Sin teléfono'}</span>
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="space-y-1 max-w-[280px]">
                                     {v.productos_vendidos.map((prod, pIdx) => (
-                                      <div key={pIdx} className="text-[11px] text-slate-700 font-semibold flex justify-between gap-2">
-                                        <span className="truncate">{prod.nombre} x{prod.cantidad}</span>
-                                        <span className="text-slate-400 font-mono text-[10px] shrink-0">{formatMoney(prod.precio * prod.cantidad)}</span>
+                                      <div key={pIdx} className="text-[12px] text-slate-700 flex justify-between gap-2">
+                                        <span className="truncate">{prod.nombre} × {prod.cantidad}</span>
+                                        <span className="text-slate-500 text-[11px] shrink-0 tabular-nums">{formatMoney(prod.precio * prod.cantidad)}</span>
                                       </div>
                                     ))}
                                   </div>
@@ -4138,55 +4279,41 @@ export default function AdminDashboard({
                                 <td className="px-4 py-3 text-center">
                                   {(() => {
                                     const desgloseVenta = getDesglosePagosVenta(v);
-                                    const getCatColor = (cat: string) => {
-                                      if (cat === 'tarjeta_regalo') return 'bg-pink-50 text-pink-700 border-pink-200';
-                                      if (cat === 'tarjeta') return 'bg-blue-50 text-blue-700 border-blue-200';
-                                      if (cat === 'transferencia') return 'bg-purple-50 text-purple-700 border-purple-200';
-                                      if (cat === 'rappi') return 'bg-amber-50 text-amber-700 border-amber-200';
-                                      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                                    };
                                     if (desgloseVenta.esMixto) {
                                       return (
-                                        <div className="flex flex-col gap-1 items-center min-w-[145px]">
-                                          <span className="inline-block px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider rounded bg-slate-800 text-white">
-                                            Pago Dividido / Mixto
-                                          </span>
+                                        <div className="flex flex-col gap-0.5 items-center text-[11px] text-slate-700">
+                                          <span className="font-semibold text-slate-900">Pago mixto</span>
                                           {desgloseVenta.partes.map((p, idxP) => (
-                                            <span
-                                              key={idxP}
-                                              className={`inline-flex items-center justify-between gap-1.5 w-full px-2 py-0.5 text-[10px] font-extrabold rounded-md border ${getCatColor(p.categoria)}`}
-                                            >
-                                              <span>{p.label}:</span>
-                                              <span className="font-black">{formatMoney(p.monto)}</span>
+                                            <span key={idxP} className="text-slate-500 whitespace-nowrap tabular-nums">
+                                              {p.label}: {formatMoney(p.monto)}
                                             </span>
                                           ))}
                                         </div>
                                       );
                                     }
-                                    const singleCat = desgloseVenta.partes[0]?.categoria || 'efectivo';
                                     const singleLabel = desgloseVenta.partes[0]?.label || v.metodo_pago || 'Efectivo';
                                     return (
-                                      <span className={`inline-block px-2.5 py-1 text-[10px] font-extrabold rounded-md uppercase tracking-wider border whitespace-nowrap ${getCatColor(singleCat)}`}>
+                                      <span className="text-[12px] font-medium text-slate-700 whitespace-nowrap">
                                         {singleLabel}
                                       </span>
                                     );
                                   })()}
                                 </td>
-                                <td className="px-4 py-3 text-right whitespace-nowrap font-extrabold">
+                                <td className="px-4 py-3 text-right whitespace-nowrap font-semibold tabular-nums">
                                   {isAnulada ? (
                                     <div className="text-right">
-                                      <span className="text-slate-400 line-through block font-medium">{formatMoney(v.total)}</span>
-                                      <span className="text-[10px] font-black uppercase tracking-wider text-red-600 bg-red-100 border border-red-200 px-2 py-0.5 rounded-md inline-block">
+                                      <span className="text-slate-400 line-through block font-normal">{formatMoney(v.total)}</span>
+                                      <span className="text-[11px] font-semibold text-red-600">
                                         Anulada
                                       </span>
                                       {v.motivo_anulacion && (
-                                        <span className="block text-[9px] text-slate-500 font-normal max-w-[130px] text-right truncate" title={v.motivo_anulacion}>
+                                        <span className="block text-[10px] text-slate-500 font-normal max-w-[130px] text-right truncate" title={v.motivo_anulacion}>
                                           Motivo: {v.motivo_anulacion}
                                         </span>
                                       )}
                                     </div>
                                   ) : (
-                                    <span className="text-[#4B9CD3] text-sm">{formatMoney(v.total)}</span>
+                                    <span className="text-slate-900 text-[13px]">{formatMoney(v.total)}</span>
                                   )}
                                 </td>
                                 <td className="px-4 py-3 text-center whitespace-nowrap">
@@ -4203,9 +4330,9 @@ export default function AdminDashboard({
                                           items: (v.productos_vendidos || []).map(p => ({ ...p })),
                                           selectedProdIdToAdd: ''
                                         })}
-                                        className="px-2.5 py-1.5 bg-[#4B9CD3] hover:bg-[#3A82B4] text-white font-bold text-[11px] rounded-lg transition-colors cursor-pointer shrink-0"
+                                        className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-[11px] rounded-[6px] transition-colors cursor-pointer shrink-0 bg-white"
                                       >
-                                        Editar Venta
+                                        Editar
                                       </button>
                                       <button
                                         type="button"
@@ -4214,14 +4341,14 @@ export default function AdminDashboard({
                                           venta: v,
                                           motivo: ''
                                         })}
-                                        className="px-2.5 py-1.5 bg-red-500 hover:bg-red-600 text-white font-bold text-[11px] rounded-lg transition-colors cursor-pointer shrink-0"
+                                        className="px-2.5 py-1.5 border border-red-200 hover:bg-red-50 text-red-600 font-medium text-[11px] rounded-[6px] transition-colors cursor-pointer shrink-0 bg-white"
                                       >
-                                        Anular / Eliminar Venta
+                                        Anular
                                       </button>
                                     </div>
                                   ) : (
-                                    <span className="text-[10px] font-bold text-slate-400 italic">
-                                      Transacción Anulada
+                                    <span className="text-[11px] text-slate-400">
+                                      Anulada
                                     </span>
                                   )}
                                 </td>
@@ -4234,175 +4361,49 @@ export default function AdminDashboard({
                   </div>
                 </div>
 
-                {/* FILTROS DE CONSULTA (CUARTO) */}
-                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-                  <div className="space-y-3 bg-[#FFFDF6]/45 p-4 rounded-xl border border-[#E2E8F0]/60">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-1">
-                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                        <Filter className="w-3.5 h-3.5 text-[#4B9CD3]" />
-                        Filtros de Reporte por Fecha, Vendedor o Ítems
-                      </h4>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const todayStr = getLocalDateString();
-                            setSalesStartDate(todayStr);
-                            setSalesEndDate(todayStr);
-                          }}
-                          className={`text-[10px] font-bold px-2.5 py-1 rounded-md transition-all cursor-pointer ${salesStartDate === getLocalDateString() && salesEndDate === getLocalDateString() ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                        >
-                          Hoy (Predeterminado)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesStartDate(getBogotaDateDaysAgo(7));
-                            setSalesEndDate(getLocalDateString());
-                          }}
-                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
-                        >
-                          Últimos 7 Días
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSalesStartDate(getBogotaFirstDayOfMonth());
-                            setSalesEndDate(getLocalDateString());
-                          }}
-                          className="text-[10px] font-bold px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all cursor-pointer"
-                        >
-                          Este Mes
-                        </button>
-                      </div>
+                <div className="space-y-6 w-full">
+                  {/* DESCARGAR REPORTES (CSV) */}
+                  <div className="w-full bg-white border border-slate-200 rounded-[8px] p-5 space-y-4">
+                    <div className="border-b border-slate-200 pb-3">
+                      <h4 className="font-semibold text-[15px] text-slate-900">Descargar reportes</h4>
                     </div>
-
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Inicio</label>
-                        <input
-                          type="date"
-                          value={salesStartDate}
-                          onChange={(e) => setSalesStartDate(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Fecha de Término</label>
-                        <input
-                          type="date"
-                          value={salesEndDate}
-                          onChange={(e) => setSalesEndDate(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Filtrar Vendedor</label>
-                        <select
-                          value={salesSeller}
-                          onChange={(e) => setSalesSeller(e.target.value)}
-                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        >
-                          <option value="">-- Todos los Staffs --</option>
-                          {usuarios.map(u => (
-                            <option key={u.id} value={u.id}>{u.nombre} ({u.rol === 'admin' ? 'Admin' : 'Staff'})</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Medio Pago</label>
-                        <select
-                          value={salesPaymentMethod}
-                          onChange={(e) => setSalesPaymentMethod(e.target.value)}
-                          className="w-full text-xs px-2 py-1.5 border border-[#E2E8F0] rounded-lg bg-white capitalize"
-                        >
-                          <option value="">-- Todos --</option>
-                          <option value="efectivo">Efectivo</option>
-                          <option value="tarjeta">Tarjeta (Datáfono)</option>
-                          <option value="transferencia">Transferencia</option>
-                          <option value="rappi">Rappi</option>
-                          <option value="tarjeta_regalo">Tarjeta Regalo (Bono)</option>
-                          <option value="mixto">Pago Mixto / Dividido</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <div className="flex-1">
-                        <input
-                          type="text"
-                          placeholder="Buscar por vendedor, nombre de producto, o código..."
-                          value={salesSearch}
-                          onChange={(e) => setSalesSearch(e.target.value)}
-                          className="w-full text-xs px-3 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
-                        />
-                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          const todayStr = getLocalDateString();
-                          setSalesStartDate(todayStr);
-                          setSalesEndDate(todayStr);
-                          setSalesSeller('');
-                          setSalesSearch('');
-                          setSalesPaymentMethod('');
-                        }}
-                        className="border border-[#E2E8F0] text-slate-600 px-3 text-xs font-bold rounded-lg hover:bg-slate-50 bg-white transition-colors"
+                        id="export-sales-btn"
+                        onClick={handleExportVentas}
+                        className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium py-2.5 px-4 rounded-[6px] transition-colors cursor-pointer text-center"
                       >
-                        Limpiar
+                        Ventas (CSV)
+                      </button>
+                      <button
+                        type="button"
+                        id="export-inventory-btn"
+                        onClick={handleExportInventario}
+                        className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium py-2.5 px-4 rounded-[6px] transition-colors cursor-pointer text-center"
+                      >
+                        Inventario (CSV)
+                      </button>
+                      <button
+                        type="button"
+                        id="export-performance-btn"
+                        onClick={handleExportRendimiento}
+                        className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-medium py-2.5 px-4 rounded-[6px] transition-colors cursor-pointer text-center"
+                      >
+                        Rendimiento del equipo (CSV)
                       </button>
                     </div>
                   </div>
-                </div>
 
-                <div className="space-y-6 w-full">
-  {/* EXPORTADOR DE REPORTES CONSOLIDADOS (CSV) */}
-                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm space-y-4">
-                  <div className="border-b border-[#FFFDF6] pb-2">
-                    <h4 className="font-extrabold text-xs uppercase tracking-wider text-[#4B9CD3]">Exportador de Reportes Operativos Consolidados</h4>
-                    <p className="text-xs text-slate-500">Descarga de reportes en formato CSV con valores numéricos puros para el análisis de rendimiento, inventario o ventas.</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <button
-                      type="button"
-                      id="export-sales-btn"
-                      onClick={handleExportVentas}
-                      className="bg-white border border-[#E2E8F0] hover:border-[#4B9CD3] text-[#2C3E50] text-xs font-bold py-2.5 px-4 rounded-lg transition-colors cursor-pointer text-center"
-                    >
-                      Descargar Métricas de Ventas (CSV)
-                    </button>
-                    <button
-                      type="button"
-                      id="export-inventory-btn"
-                      onClick={handleExportInventario}
-                      className="bg-white border border-[#E2E8F0] hover:border-[#4B9CD3] text-[#2C3E50] text-xs font-bold py-2.5 px-4 rounded-lg transition-colors cursor-pointer text-center"
-                    >
-                      Descargar Historial de Inventario (CSV)
-                    </button>
-                    <button
-                      type="button"
-                      id="export-performance-btn"
-                      onClick={handleExportRendimiento}
-                      className="bg-white border border-[#E2E8F0] hover:border-[#4B9CD3] text-[#2C3E50] text-xs font-bold py-2.5 px-4 rounded-lg transition-colors cursor-pointer text-center"
-                    >
-                      Descargar Rendimiento de Personal (CSV)
-                    </button>
-                  </div>
-                </div>
+                  {/* HISTORIAL DE CUADRES DE CAJA / CORTES DIARIOS */}
+                  <div className="w-full bg-white border border-slate-200 rounded-[8px] p-5 space-y-4">
+                    <div className="border-b border-slate-200 pb-3">
+                      <h4 className="font-semibold text-[15px] text-slate-900">Cortes de caja</h4>
+                    </div>
 
-                {/* HISTORIAL DE CUADRES DE CAJA / CORTES DIARIOS */}
-                <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm space-y-4">
-                  <div className="border-b border-[#FFFDF6] pb-2">
-                    <h4 className="font-extrabold text-xs uppercase tracking-wider text-[#4B9CD3]">Cortes de Caja de la Jornada (Cuadre Diario)</h4>
-                    <p className="text-xs text-slate-500">Historial de rendición de caja, desglose por medio de pago (incluyendo pagos mixtos y tarjetas regalo) y observaciones reportadas por el staff.</p>
-                  </div>
-
-                  {cuadresCaja.length === 0 ? (
-                    <p className="text-xs text-slate-400 italic text-center py-6">No se han registrado cortes de caja en esta jornada.</p>
-                  ) : (
+                    {cuadresCaja.length === 0 ? (
+                      <p className="text-[14px] text-slate-500 text-center py-6">No se han registrado cortes de caja en esta jornada.</p>
+                    ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-xs text-left text-slate-600">
                         <thead className="bg-[#FFFDF6] text-slate-700 uppercase text-[9px] tracking-wider border-b border-slate-200">
@@ -4437,42 +4438,42 @@ export default function AdminDashboard({
                                 <td className="px-3 py-3 whitespace-nowrap font-bold text-slate-700">
                                   {c.empleado_nombre || c.usuario_nombre || 'Colaborador'}
                                 </td>
-                                <td className="px-3 py-3 text-right font-mono font-black text-[#2C3E50] whitespace-nowrap">
+                                <td className="px-3 py-3 text-right font-bold text-[#2C3E50] tabular-nums whitespace-nowrap">
                                   {formatMoney(totDia)}
                                 </td>
                                 <td className="px-3 py-3 text-right whitespace-nowrap">
-                                  <div className="text-[10px] text-slate-500">
-                                    Sistema: <strong className="text-slate-700 font-mono">{formatMoney(efEsp)}</strong>
+                                  <div className="text-[11px] text-slate-500 tabular-nums">
+                                    Sistema: <strong className="text-[#2C3E50]">{formatMoney(efEsp)}</strong>
                                   </div>
-                                  <div className="text-xs font-mono font-black text-sky-700">
+                                  <div className="text-xs font-bold text-[#2C3E50] tabular-nums">
                                     Contado: {formatMoney(efCont)}
                                   </div>
                                   <span
-                                    className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-black border ${
+                                    className={`inline-block mt-0.5 text-[11px] font-semibold ${
                                       Math.abs(dif) < 0.01
-                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        ? 'text-emerald-700'
                                         : dif < 0
-                                        ? 'bg-rose-50 text-rose-700 border-rose-200'
-                                        : 'bg-blue-50 text-blue-700 border-blue-200'
+                                        ? 'text-red-600'
+                                        : 'text-emerald-700'
                                     }`}
                                   >
                                     {Math.abs(dif) < 0.01
-                                      ? '✓ Conciliado'
+                                      ? 'Conciliado'
                                       : dif < 0
                                       ? `Faltante: -${formatMoney(Math.abs(dif))}`
                                       : `Sobrante: +${formatMoney(dif)}`}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3 text-right font-mono font-bold text-blue-700 whitespace-nowrap">
+                                <td className="px-3 py-3 text-right font-medium text-[#2C3E50] tabular-nums whitespace-nowrap">
                                   {formatMoney(tarEsp)}
                                 </td>
-                                <td className="px-3 py-3 text-right font-mono font-bold text-purple-700 whitespace-nowrap">
+                                <td className="px-3 py-3 text-right font-medium text-[#2C3E50] tabular-nums whitespace-nowrap">
                                   {formatMoney(trEsp)}
                                 </td>
-                                <td className="px-3 py-3 text-right font-mono font-bold text-amber-700 whitespace-nowrap">
+                                <td className="px-3 py-3 text-right font-medium text-[#2C3E50] tabular-nums whitespace-nowrap">
                                   {formatMoney(rapEsp)}
                                 </td>
-                                <td className="px-3 py-3 text-right font-mono font-bold text-pink-700 whitespace-nowrap">
+                                <td className="px-3 py-3 text-right font-medium text-[#2C3E50] tabular-nums whitespace-nowrap">
                                   {formatMoney(regEsp)}
                                 </td>
                                 <td className="px-3 py-3 text-slate-600 font-medium max-w-[220px] truncate" title={c.observaciones}>
@@ -4910,10 +4911,9 @@ export default function AdminDashboard({
 
                     if (filtered.length === 0) {
                       return (
-                        <div className="text-center py-8 text-slate-400 text-xs border border-dashed border-slate-200 rounded-lg">
-                          <Database className="w-6 h-6 mx-auto mb-1 text-slate-300" />
+                        <p className="py-6 text-slate-500 text-[14px]">
                           {catCatalogSearch ? 'Ningún producto coincide con el filtro de búsqueda.' : 'No hay productos registrados en el catálogo.'}
-                        </div>
+                        </p>
                       );
                     }
 
@@ -5259,19 +5259,20 @@ export default function AdminDashboard({
       {isTabOpen('inventario') && (
         <div className={activeTab === 'inventario' ? 'flex flex-col gap-6 w-full animate-in fade-in duration-200' : 'hidden'}>
           {/* Formulario de Inventario */}
-          <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-            <div className="flex border-b border-[#FFFDF6] pb-3 justify-between items-center flex-wrap gap-2 mb-4">
-              <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-1.5">
-                <Boxes className="w-4.5 h-4.5 text-[#4B9CD3]" />
+          <div className="w-full bg-white border border-[#E2E8F0] rounded-[8px] p-5">
+            <div className="flex border-b border-[#E2E8F0] pb-3 justify-between items-center flex-wrap gap-3 mb-4">
+              <h3 className="text-base font-bold text-[#2C3E50]">
                 {editingInvId ? 'Editar Insumo de Bodega' : 'Gestión de Insumos y Bodega'}
               </h3>
               {!editingInvId && (
-                <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg text-[9px]">
+                <div className="flex items-center gap-5 -mb-3">
                   <button
                     type="button"
                     onClick={() => setInvFormMode('individual')}
-                    className={`px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer ${
-                      invFormMode === 'individual' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    className={`pb-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                      invFormMode === 'individual'
+                        ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     Carga Individual
@@ -5282,11 +5283,12 @@ export default function AdminDashboard({
                       setInvFormMode('bulk');
                       setImportStatus({ type: 'idle', message: '' });
                     }}
-                    className={`px-2.5 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                      invFormMode === 'bulk' ? 'bg-[#4B9CD3] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                    className={`pb-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                      invFormMode === 'bulk'
+                        ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    <FileSpreadsheet className="w-3 h-3" />
                     Carga Masiva Excel / Sheets
                   </button>
                 </div>
@@ -5398,36 +5400,28 @@ export default function AdminDashboard({
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start text-xs animate-in fade-in duration-150">
                 {/* BANNER PRINCIPAL DE CARGA MASIVA CON EXCEL */}
-                <div className="col-span-1 md:col-span-12 bg-[#FFFDF6] border-2 border-dashed border-[#4B9CD3]/50 rounded-xl p-4 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-[#EBF5FB] flex items-center justify-center text-[#4B9CD3] shrink-0 border border-[#AED6F1]">
-                      <FileSpreadsheet className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h4 className="font-black text-sm text-[#2C3E50] flex items-center gap-2">
-                        Carga Masiva con Archivo Excel (.xlsx / .xls / .csv)
-                        <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase px-2 py-0.5 rounded-full border border-emerald-200">
-                          Recomendado
-                        </span>
-                      </h4>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Sube tu archivo de Excel o CSV con tus productos e insumos para registrarlos automáticamente en bodega.
-                      </p>
-                    </div>
+                <div className="col-span-1 md:col-span-12 border-b border-[#E2E8F0] pb-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div>
+                    <h4 className="font-bold text-sm text-[#2C3E50]">
+                      Carga Masiva con Archivo Excel (.xlsx / .xls / .csv)
+                    </h4>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Sube tu archivo de Excel o CSV con tus productos e insumos para registrarlos automáticamente en bodega.
+                    </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleDownloadSampleExcel}
-                      className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer border border-slate-200"
+                      className="px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-[6px] transition-colors flex items-center gap-1.5 cursor-pointer border border-[#E2E8F0]"
                       title="Descargar plantilla de archivo Excel con formato listo para llenar"
                     >
-                      <Download className="w-3.5 h-3.5 text-slate-600" />
+                      <Download className="w-3.5 h-3.5 text-slate-500" />
                       Plantilla Ejemplo
                     </button>
 
-                    <label className="px-4 py-2 bg-[#4B9CD3] hover:bg-[#3A82B4] text-white text-xs font-extrabold rounded-lg transition-all flex items-center gap-2 cursor-pointer shadow-xs border border-[#3A82B4]">
+                    <label className="px-4 py-2 bg-[#4B9CD3] hover:bg-[#3A82B4] text-white text-xs font-semibold rounded-[6px] transition-colors flex items-center gap-2 cursor-pointer">
                       <FileSpreadsheet className="w-4 h-4" />
                       <span>Cargar Archivo Excel</span>
                       <input
@@ -5702,79 +5696,56 @@ export default function AdminDashboard({
 
       {isTabOpen('productos') && (
         <div className={(activeTab === 'productos' || activeTab === 'anuncios') ? 'flex flex-col gap-6 w-full animate-in fade-in duration-200' : 'hidden'}>
-          {/* Header y Selector de Sub-pestañas: Ventas Sugeridas y Comunicados */}
-          <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#EBF5FB] text-[#4B9CD3] flex items-center justify-center font-bold text-lg shrink-0">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-base font-extrabold text-[#2C3E50] tracking-tight flex items-center gap-2">
-                  <span>Ventas Sugeridas y Comunicados</span>
-                  <span className="text-[10px] bg-[#EBF5FB] text-[#4B9CD3] px-2 py-0.5 rounded-full font-bold">
-                    Supabase DB
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Impulso de productos en caja, metas de campaña y directrices operativas del equipo.
-                </p>
-              </div>
-            </div>
+          {/* Selector de Sub-pestañas: Ventas Sugeridas y Comunicados */}
+          <div className="w-full border-b border-[#E2E8F0] flex items-center gap-6 overflow-x-auto">
+            <button
+              type="button"
+              id="btn-subtab-ventas-sugeridas"
+              onClick={() => setProductosSubTab('ventas')}
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                productosSubTab === 'ventas'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Productos sugeridos ({productos.length})
+            </button>
 
-            {/* Selector de Vistas: Ventas Sugeridas vs Comunicados */}
-            <div className="flex items-center bg-[#EBF5FB] p-1 rounded-xl border border-[#AED6F1]/60 gap-1 w-full sm:w-auto">
-              <button
-                type="button"
-                id="btn-subtab-ventas-sugeridas"
-                onClick={() => setProductosSubTab('ventas')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  productosSubTab === 'ventas'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Productos Sugeridos ({productos.length})</span>
-              </button>
+            <button
+              type="button"
+              id="btn-subtab-comunicados"
+              onClick={() => setProductosSubTab('comunicados')}
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                productosSubTab === 'comunicados'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Comunicados del día ({anuncios.length})
+            </button>
 
-              <button
-                type="button"
-                id="btn-subtab-comunicados"
-                onClick={() => setProductosSubTab('comunicados')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  productosSubTab === 'comunicados'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
-                }`}
-              >
-                <Megaphone className="w-3.5 h-3.5" />
-                <span>Comunicados del Día ({anuncios.length})</span>
-              </button>
-
-              <button
-                type="button"
-                id="btn-subtab-ambos-productos"
-                onClick={() => setProductosSubTab('ambos')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  productosSubTab === 'ambos'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
-                }`}
-                title="Ver productos sugeridos y comunicados en una sola pantalla"
-              >
-                <span>Ver Todo</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              id="btn-subtab-ambos-productos"
+              onClick={() => setProductosSubTab('ambos')}
+              className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                productosSubTab === 'ambos'
+                  ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                  : 'border-transparent text-slate-500 hover:text-slate-800'
+              }`}
+              title="Ver productos sugeridos y comunicados en una sola pantalla"
+            >
+              Ver todo
+            </button>
           </div>
 
           {/* SECCIÓN 1: PRODUCTOS EN CAMPAÑA Y VENTAS SUGERIDAS */}
           {(productosSubTab === 'ventas' || productosSubTab === 'ambos') && (
             <div className="space-y-6 w-full animate-in fade-in duration-150">
               {/* Formulario de Producto */}
-              <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-                <h3 className="text-base font-bold text-[#2C3E50] mb-4 flex items-center gap-1.5 border-b border-slate-50 pb-2">
-                  <Sparkles className="w-4 h-4 text-[#4B9CD3]" />
-                  Impulsar Producto Fit
+              <div className="w-full bg-white border border-[#E2E8F0] rounded-[8px] p-5">
+                <h3 className="text-base font-bold text-[#2C3E50] mb-4 pb-3 border-b border-[#E2E8F0]">
+                  Impulsar producto
                 </h3>
             
             <form onSubmit={handleProdSubmit} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
@@ -5839,22 +5810,21 @@ export default function AdminDashboard({
           </div>
 
           {/* Listado de Productos en Campaña */}
-          <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-            <h3 className="text-base font-bold text-[#2C3E50] mb-4 flex items-center gap-1.5">
-              <CheckSquare className="w-4.5 h-4.5 text-[#4B9CD3]" />
-              Campaña de Ventas Sugeridas del Turno
+          <div className="w-full bg-white border border-[#E2E8F0] rounded-[8px] p-5">
+            <h3 className="text-base font-bold text-[#2C3E50] mb-4 pb-3 border-b border-[#E2E8F0]">
+              Campaña de ventas sugeridas
             </h3>
 
             {productos.length === 0 ? (
-              <p className="text-center py-12 text-slate-400 text-xs">No hay productos promocionales configurados.</p>
+              <p className="py-6 text-slate-500 text-[14px]">No hay productos promocionales configurados.</p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {productos.map(p => (
-                  <div key={p.id} className="border border-[#AED6F1] bg-[#EBF5FB]/25 p-4 rounded-xl flex flex-col justify-between">
+                  <div key={p.id} className="border-t border-[#E2E8F0] pt-3 flex flex-col justify-between">
                     <div>
                       <div className="flex justify-between items-start">
-                        <span className="text-xs font-extrabold text-[#4B9CD3] bg-[#EBF5FB] px-2 py-0.5 rounded-md">
-                          +{p.puntos_por_unidad} PTS / VENTA
+                        <span className="text-xs font-semibold text-slate-500">
+                          +{p.puntos_por_unidad} pts / venta
                         </span>
                         <div className="flex items-center gap-1">
                           <button
@@ -6024,167 +5994,140 @@ export default function AdminDashboard({
 
       {isTabOpen('empleados') && (
         <div className={(activeTab === 'empleados' || activeTab === 'horarios' || activeTab === 'calidad') ? 'flex flex-col gap-6 w-full animate-in fade-in duration-200' : 'hidden'}>
-          {/* Selector de Sub-pestañas: Trabajadores, Horarios y Control de Fichajes */}
-          <div className="w-full flex items-center justify-between sm:justify-end bg-white border border-[#E2E8F0] rounded-xl p-2 sm:p-2.5 shadow-xs">
-            <div className="flex items-center bg-[#EBF5FB] p-1 rounded-xl border border-[#AED6F1]/60 gap-1 w-full sm:w-auto flex-wrap">
+          {/* Barra superior de sub-pestañas y selector único de periodo */}
+          <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0]">
+            <div className="flex items-center gap-6 overflow-x-auto">
               <button
                 type="button"
                 id="btn-subtab-personal"
                 onClick={() => setEmpleadosSubTab('personal')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                   empleadosSubTab === 'personal'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <User className="w-3.5 h-3.5" />
-                <span>Equipo y Rendimiento ({empleados.length})</span>
+                Equipo y rendimiento ({empleados.length})
               </button>
 
               <button
                 type="button"
                 id="btn-subtab-turnos"
                 onClick={() => setEmpleadosSubTab('turnos')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                   empleadosSubTab === 'turnos'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Horarios y Turnos ({horarios.length})</span>
+                Horarios y turnos ({horarios.length})
               </button>
 
               <button
                 type="button"
                 id="btn-subtab-fichajes"
                 onClick={() => setEmpleadosSubTab('fichajes')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                   empleadosSubTab === 'fichajes'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span>Control de Fichajes ({fichajes.length})</span>
+                Control de fichajes ({fichajes.length})
               </button>
 
               <button
                 type="button"
                 id="btn-subtab-ambos-empleados"
                 onClick={() => setEmpleadosSubTab('ambos')}
-                className={`flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                className={`pb-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                   empleadosSubTab === 'ambos'
-                    ? 'bg-[#4B9CD3] text-white shadow-xs font-black'
-                    : 'text-slate-600 hover:text-[#2C3E50]'
+                    ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                    : 'border-transparent text-slate-500 hover:text-slate-800'
                 }`}
                 title="Ver personal, turnos y fichajes en una sola vista"
               >
-                <span>Ver Todo</span>
+                Ver todo
               </button>
             </div>
-          </div>
 
-          {/* SUB-SECCIÓN 1: PERSONAL, MÉTRICAS, RANKING Y BITÁCORA */}
-          {(empleadosSubTab === 'personal' || empleadosSubTab === 'ambos') && (
-            <div className="space-y-6 w-full animate-in fade-in duration-150">
-              {/* BARRA DE MÉTRICAS RÁPIDAS Y FILTRO DE TIEMPO (RESUMEN OPERATIVO DEL PERSONAL) */}
-              <div id="admin-worker-kpi-bar" className="bg-white border border-[#E2E8F0] rounded-xl p-4 shadow-xs">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-100 pb-2.5 mb-3">
-              <div>
-                <h3 className="font-extrabold text-xs text-[#4B9CD3] uppercase tracking-wider flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-[#4B9CD3]" />
-                  Resumen Operativo del Personal
-                </h3>
-                <p className="text-[10px] text-slate-500">Métricas consolidadas de rendimiento del equipo</p>
-              </div>
-
-              {/* Selector de Periodo de tiempo global */}
-              <div className="flex bg-[#EBF5FB] p-0.5 rounded-lg border border-[#AED6F1]/70">
+            {(empleadosSubTab === 'personal' || empleadosSubTab === 'ambos') && (
+              <div className="flex items-center gap-5 shrink-0">
                 {(['diario', 'semanal', 'mensual'] as const).map((mode) => (
                   <button
                     key={mode}
+                    type="button"
                     id={`admin-worker-filter-btn-${mode}`}
                     onClick={() => setFiltroGeneral(mode)}
-                    className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all capitalize cursor-pointer ${
+                    className={`pb-2.5 text-xs font-semibold capitalize border-b-2 transition-colors cursor-pointer ${
                       filtroGeneral === mode
-                        ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                        : 'text-slate-600 hover:text-[#2C3E50]'
+                        ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     {mode}
                   </button>
                 ))}
               </div>
-            </div>
-
-            {/* Grid de KPIs - Compacto grid-cols-4 */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-              {/* KPI 1: Cumplimiento de tareas */}
-              <div id="kpi-task-completion" className="bg-[#EBF5FB] border border-[#AED6F1] p-3 rounded-lg flex items-center gap-2.5">
-                <div className="p-2 bg-[#4B9CD3] text-white rounded-lg shrink-0">
-                  <CheckCircle className="w-4.5 h-4.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-bold text-[#4B9CD3] uppercase tracking-wider truncate">Cumplimiento Tareas</p>
-                  <h3 className="text-lg font-black text-[#2C3E50] leading-none mt-0.5">
-                    {metrics.porcentajeTareasCompletadas}%
-                  </h3>
-                  <p className="text-[9px] text-[#4B9CD3] font-semibold mt-0.5 truncate">
-                    {metrics.tareasCompletadas}/{metrics.tareasTotales} listas
-                  </p>
-                </div>
-              </div>
-
-              {/* KPI 2: Ventas Sugeridas */}
-              <div id="kpi-suggested-sales" className="bg-orange-50 border border-orange-100/80 p-3 rounded-lg flex items-center gap-2.5">
-                <div className="p-2 bg-orange-100 text-orange-700 rounded-lg shrink-0">
-                  <Sparkles className="w-4.5 h-4.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-bold text-orange-800 uppercase tracking-wider truncate">Ventas Sugeridas</p>
-                  <h3 className="text-lg font-black text-orange-950 leading-none mt-0.5">
-                    {metrics.totalVentasSugeridas}
-                  </h3>
-                  <p className="text-[9px] text-orange-700 font-semibold mt-0.5 truncate">
-                    Meta: {metrics.metaVentasAcumulada}
-                  </p>
-                </div>
-              </div>
-
-              {/* KPI 3: Eficiencia de Tiempo */}
-              <div id="kpi-time-efficiency" className="bg-white border border-[#E2E8F0] p-3 rounded-lg flex items-center gap-2.5 shadow-2xs">
-                <div className="p-2 bg-[#85C1E9] text-white rounded-lg shrink-0">
-                  <Clock className="w-4.5 h-4.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider truncate">Eficiencia Tiempo</p>
-                  <h3 className="text-lg font-black text-[#2C3E50] leading-none mt-0.5">
-                    {metrics.eficienciaTiempoGlobal}%
-                  </h3>
-                  <p className="text-[9px] text-[#4B9CD3] font-semibold mt-0.5 truncate">
-                    A tiempo
-                  </p>
-                </div>
-              </div>
-
-              {/* KPI 4: Estado Operativo */}
-              <div id="kpi-operational-status" className="bg-[#FFFDF6] border border-[#E2E8F0] p-3 rounded-lg flex items-center gap-2.5">
-                <div className="p-2 bg-[#E2E8F0] text-[#2C3E50] rounded-lg shrink-0">
-                  <AlertCircle className="w-4.5 h-4.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider truncate">En Cola de Espera</p>
-                  <h3 className="text-lg font-black text-[#2C3E50] leading-none mt-0.5">
-                    {metrics.tareasEnProgreso + metrics.tareasPendientes}
-                  </h3>
-                  <p className="text-[9px] text-slate-600 font-semibold mt-0.5 truncate">
-                    {metrics.tareasEnProgreso} act · {metrics.tareasPendientes} pte
-                  </p>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
+
+          {/* SUB-SECCIÓN 1: PERSONAL, MÉTRICAS, RANKING Y BITÁCORA */}
+          {(empleadosSubTab === 'personal' || empleadosSubTab === 'ambos') && (
+            <div className="space-y-6 w-full animate-in fade-in duration-150">
+              {/* EQUIPO HOY */}
+              <div id="admin-worker-kpi-bar" className="bg-white border border-[#E2E8F0] rounded-[8px] p-5">
+                <div className="border-b border-[#E2E8F0] pb-3 mb-4">
+                  <h3 className="font-bold text-base text-[#2C3E50]">
+                    Equipo hoy
+                  </h3>
+                </div>
+
+                {/* KPIs en una sola fila separada por líneas finas */}
+                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0]">
+                  <div id="kpi-task-completion" className="py-2 sm:py-0 sm:pr-5">
+                    <p className="text-[13px] text-slate-500">Cumplimiento de tareas</p>
+                    <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+                      {metrics.porcentajeTareasCompletadas}%
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {metrics.tareasCompletadas} de {metrics.tareasTotales} completadas
+                    </p>
+                  </div>
+
+                  <div id="kpi-suggested-sales" className="py-2 sm:py-0 sm:px-5">
+                    <p className="text-[13px] text-slate-500">Ventas sugeridas</p>
+                    <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+                      {metrics.totalVentasSugeridas}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Meta: {metrics.metaVentasAcumulada}
+                    </p>
+                  </div>
+
+                  <div id="kpi-time-efficiency" className="py-2 sm:py-0 sm:px-5">
+                    <p className="text-[13px] text-slate-500">Eficiencia de tiempo</p>
+                    <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+                      {metrics.eficienciaTiempoGlobal}%
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      A tiempo
+                    </p>
+                  </div>
+
+                  <div id="kpi-operational-status" className="py-2 sm:py-0 sm:pl-5">
+                    <p className="text-[13px] text-slate-500">En cola de espera</p>
+                    <p className="text-[22px] font-bold text-[#2C3E50] tabular-nums mt-0.5 leading-tight">
+                      {metrics.tareasEnProgreso + metrics.tareasPendientes}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {metrics.tareasEnProgreso > 0
+                        ? `${metrics.tareasEnProgreso} en proceso · ${metrics.tareasPendientes} ${metrics.tareasPendientes === 1 ? 'pendiente' : 'pendientes'}`
+                        : `${metrics.tareasPendientes} ${metrics.tareasPendientes === 1 ? 'pendiente' : 'pendientes'}`}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
           {/* SECUENCIA DE FILAS (Visualización de Progreso, Impulso y Leaderboard) */}
           <div className="flex flex-col gap-6 w-full">
@@ -6200,7 +6143,7 @@ export default function AdminDashboard({
               />
             </div>
 
-            {/* Tabla de Posiciones y Ranking */}
+            {/* Ranking del equipo */}
             <div id="row-leaderboard-admin" className="w-full">
               <Leaderboard
                 usuarios={usuarios}
@@ -6209,6 +6152,8 @@ export default function AdminDashboard({
                 fichajes={fichajes}
                 productos={productos}
                 filtro={filtroGeneral}
+                onFiltroChange={setFiltroGeneral}
+                hidePeriodSelector={true}
                 posVentas={ventasRegistradas}
                 rankingWeights={rankingWeights}
               />
@@ -6329,7 +6274,7 @@ export default function AdminDashboard({
                       Generar PIN Aleatorio
                     </button>
                   </div>
-                  {editingEmpId && empPin.length > 0 && (
+                  {empPin.length > 0 && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold text-amber-700 uppercase mb-1">
                         Tu PIN de Administrador (autoriza el cambio)
@@ -6401,64 +6346,47 @@ export default function AdminDashboard({
             </form>
           </div>
 
-          {/* Fila B (Nómina de Trabajadores Activos) */}
-          <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm">
-            <div className="flex justify-between items-center mb-4 border-b border-slate-50 pb-2">
-              <h3 className="text-base font-bold text-[#2C3E50] flex items-center gap-1.5">
-                <UserCheck className="w-4.5 h-4.5 text-[#4B9CD3]" />
-                Nómina de Trabajadores Activos
+          {/* Fila B (Equipo activo) */}
+          <div className="w-full bg-white border border-[#E2E8F0] rounded-[8px] p-5">
+            <div className="flex justify-between items-center mb-4 border-b border-[#E2E8F0] pb-3">
+              <h3 className="text-base font-bold text-[#2C3E50]">
+                Equipo activo
               </h3>
-              <span className="text-xs bg-[#EBF5FB] text-[#4B9CD3] font-bold px-2 py-0.5 rounded-full">
-                {empleados.length} Registrados
+              <span className="text-xs text-slate-500">
+                {empleados.length} registrados
               </span>
             </div>
 
             {empleados.length === 0 ? (
-              <p className="text-center py-12 text-slate-400 text-xs">No hay trabajadores registrados en este local.</p>
+              <p className="py-6 text-slate-500 text-[14px]">No hay trabajadores registrados en este local.</p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
                 {empleados.map(emp => (
-                  <div key={emp.id} className="border border-[#E2E8F0] rounded-xl p-4 bg-[#FFFDF6]/20 flex flex-col justify-between hover:border-[#4B9CD3] transition-all">
+                  <div key={emp.id} className="border-t border-[#E2E8F0] pt-4 flex flex-col justify-between">
                     <div className="flex items-start gap-3">
                       <img
                         src={emp.foto_avatar}
                         alt={emp.nombre}
                         referrerPolicy="no-referrer"
-                        className="w-12 h-12 rounded-full object-cover border border-[#E2E8F0] shrink-0"
+                        className="w-10 h-10 rounded-full object-cover border border-[#E2E8F0] shrink-0"
                       />
                       <div className="space-y-1 min-w-0">
-                        <h4 className="font-bold text-xs text-[#2C3E50] truncate">{emp.nombre}</h4>
-                        <p className="text-[10px] text-[#4B9CD3] font-semibold flex items-center gap-1 truncate">
-                          <Award className="w-3 h-3 shrink-0" />
-                          {emp.insignia_actual || 'Colaborador Fit'}
+                        <h4 className="font-semibold text-sm text-[#2C3E50] truncate">{emp.nombre}</h4>
+                        <p className="text-xs text-slate-500 truncate">
+                          {formatAreaLabel(emp.area_preferida)} · Meta diaria: {emp.meta_tareas_diarias || 6}
                         </p>
-                        <div className="text-[10px] text-slate-500 space-y-0.5 pt-1 min-w-0">
+                        <div className="text-xs text-slate-500 space-y-0.5 pt-0.5 min-w-0">
                           {emp.email && (
-                            <p className="flex items-center gap-1.5 truncate">
-                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                              {emp.email}
-                            </p>
+                            <p className="truncate">{emp.email}</p>
                           )}
                           {emp.telefono && (
-                            <p className="flex items-center gap-1.5 truncate">
-                              <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                              {emp.telefono}
-                            </p>
+                            <p className="truncate">{emp.telefono}</p>
                           )}
-                        </div>
-                        <div className="flex flex-wrap gap-1 pt-1.5">
-                          {getAreaBadge(emp.area_preferida || 'Limpieza')}
-                          <span className="px-1.5 py-0.5 rounded-sm border border-slate-200 bg-white text-[9px] font-semibold text-slate-500">
-                            Meta: {emp.meta_tareas_diarias || 6} t/d
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded-sm border border-[#AED6F1] bg-[#EBF5FB] text-[9px] font-extrabold text-[#2C3E50] font-mono">
-                            PIN protegido
-                          </span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-[#E2E8F0]/40 flex flex-col gap-2">
+                    <div className="mt-3 pt-2.5 border-t border-[#E2E8F0]/60 flex flex-col gap-2">
                       <div className="flex justify-between items-center">
                         <div className="flex gap-1.5">
                           <button
@@ -6843,52 +6771,50 @@ export default function AdminDashboard({
 
       {isTabOpen('tareas') && (
         <div className={activeTab === 'tareas' ? 'flex flex-col gap-6 w-full' : 'hidden'}>
-          {/* Panel de Monitoreo de Productividad y Cumplimiento de Tareas */}
-          <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-100 gap-3">
-              <div>
-                <h3 className="text-sm font-bold text-[#2C3E50] flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-[#4B9CD3]" />
-                  Monitoreo de Productividad del Personal
-                </h3>
-                <p className="text-[10px] text-slate-500 mt-0.5">Control de avance diario de tareas de colaboradores registrado en Supabase.</p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const todayStr = getLocalDateString();
-                    setAdminModoRango('hoy');
-                    setAdminFechaProd(todayStr);
-                    cargarProductividadAdmin(todayStr);
-                  }}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    adminModoRango === 'hoy' && adminFechaProd === getLocalDateString()
-                      ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                  title="Ver productividad de la jornada de hoy"
-                >
-                  Hoy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sevenDaysAgoStr = getBogotaDateDaysAgo(7);
-                    const todayStr = getLocalDateString();
-                    setAdminModoRango('7dias');
-                    setAdminFechaProd(sevenDaysAgoStr);
-                    cargarProductividadAdmin(sevenDaysAgoStr, todayStr);
-                  }}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    adminModoRango === '7dias'
-                      ? 'bg-[#4B9CD3] text-white shadow-2xs'
-                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
-                  }`}
-                  title="Ver productividad consolidada de los últimos 7 días"
-                >
-                  Últimos 7 días
-                </button>
+          {/* Panel de Productividad del equipo */}
+          <div className="w-full bg-white border border-[#E2E8F0] rounded-[8px] p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-[#E2E8F0] gap-3">
+              <h3 className="text-base font-bold text-[#2C3E50]">
+                Productividad del equipo
+              </h3>
+              <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto">
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const todayStr = getLocalDateString();
+                      setAdminModoRango('hoy');
+                      setAdminFechaProd(todayStr);
+                      cargarProductividadAdmin(todayStr);
+                    }}
+                    className={`pb-1 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                      adminModoRango === 'hoy' && adminFechaProd === getLocalDateString()
+                        ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                    title="Ver productividad de la jornada de hoy"
+                  >
+                    Hoy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sevenDaysAgoStr = getBogotaDateDaysAgo(7);
+                      const todayStr = getLocalDateString();
+                      setAdminModoRango('7dias');
+                      setAdminFechaProd(sevenDaysAgoStr);
+                      cargarProductividadAdmin(sevenDaysAgoStr, todayStr);
+                    }}
+                    className={`pb-1 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                      adminModoRango === '7dias'
+                        ? 'border-[#4B9CD3] text-[#4B9CD3]'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                    title="Ver productividad consolidada de los últimos 7 días"
+                  >
+                    Últimos 7 días
+                  </button>
+                </div>
                 <input
                   type="date"
                   value={adminFechaProd}
@@ -6897,7 +6823,7 @@ export default function AdminDashboard({
                     setAdminFechaProd(e.target.value);
                     cargarProductividadAdmin(e.target.value);
                   }}
-                  className="border border-[#E2E8F0] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#4B9CD3]"
+                  className="border border-[#E2E8F0] rounded-[6px] px-2.5 py-1.5 text-xs text-slate-700 bg-white focus:outline-hidden focus:ring-1 focus:ring-[#4B9CD3]"
                 />
                 <button
                   type="button"
@@ -6908,7 +6834,7 @@ export default function AdminDashboard({
                       cargarProductividadAdmin(adminFechaProd);
                     }
                   }}
-                  className="bg-[#4B9CD3] hover:bg-[#3A88BE] text-white text-xs font-bold px-3 py-1.5 rounded-lg transition-all shadow-2xs cursor-pointer"
+                  className="bg-[#4B9CD3] hover:bg-[#3A88BE] text-white text-xs font-semibold px-3 py-1.5 rounded-[6px] transition-colors cursor-pointer"
                 >
                   Consultar
                 </button>
@@ -6916,36 +6842,32 @@ export default function AdminDashboard({
             </div>
 
             {loadingAdminProd ? (
-              <p className="text-xs text-slate-400 text-center py-4">Consultando datos de productividad...</p>
+              <p className="text-[14px] text-slate-500 py-4">Consultando datos de productividad...</p>
             ) : adminProductividadData.length === 0 ? (
-              <div className="text-center py-4 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
-                <p className="text-xs font-bold text-slate-600">
-                  {adminModoRango === '7dias'
-                    ? `Sin registros de productividad para los últimos 7 días (${adminFechaProd} al ${getLocalDateString()})`
-                    : `Sin registros de productividad para la fecha seleccionada (${adminFechaProd})`}
-                </p>
-              </div>
+              <p className="text-[14px] text-slate-500 py-4">
+                {adminModoRango === '7dias'
+                  ? `No hay datos de productividad para los últimos 7 días (${adminFechaProd} al ${getLocalDateString()}).`
+                  : `No hay datos de productividad para la fecha seleccionada (${adminFechaProd}).`}
+              </p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
                 {adminProductividadData.map(item => (
-                  <div key={item.id} className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2">
+                  <div key={item.id} className="border-t border-[#E2E8F0] pt-3 space-y-1.5">
                     <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold text-slate-800">{item.employee_name}</span>
-                      <span className="text-xs font-extrabold text-[#4B9CD3]">{item.porcentaje}%</span>
+                      <span className="text-sm font-semibold text-[#2C3E50]">{item.employee_name}</span>
+                      <span className="text-sm font-bold text-[#2C3E50] tabular-nums">{item.porcentaje}%</span>
                     </div>
-                    <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden shadow-inner">
+                    <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
                       <div
-                        className={`h-2.5 rounded-full transition-all duration-500 ${
+                        className={`h-1.5 rounded-full transition-all duration-500 ${
                           item.porcentaje >= 100
-                            ? 'bg-emerald-500'
-                            : item.porcentaje >= 50
-                            ? 'bg-[#4B9CD3]'
-                            : 'bg-amber-500'
+                            ? 'bg-emerald-600'
+                            : 'bg-[#4B9CD3]'
                         }`}
                         style={{ width: `${item.porcentaje}%` }}
                       ></div>
                     </div>
-                    <div className="flex justify-between text-[11px] text-slate-500 pt-1">
+                    <div className="flex justify-between text-xs text-slate-500">
                       <span>{item.completadas} de {item.totales} completadas</span>
                       <span>{new Date(item.updated_at).toLocaleTimeString()}</span>
                     </div>
@@ -8631,7 +8553,7 @@ export default function AdminDashboard({
                     <div key={idx} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 text-xs">
                       <div className="flex-1 min-w-0">
                         <span className="font-bold text-[#2C3E50] block truncate">{item.nombre}</span>
-                        <span className="text-[10px] text-slate-400 font-mono">${item.precio.toFixed(2)} c/u</span>
+                        <span className="text-[11px] text-slate-500 tabular-nums">{formatMoney(item.precio)} c/u</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-[10px] font-bold text-slate-500">Cant:</span>
@@ -8646,10 +8568,10 @@ export default function AdminDashboard({
                             updatedItems[idx] = { ...updatedItems[idx], cantidad: val };
                             setEditingVentaModal(prev => ({ ...prev, items: updatedItems }));
                           }}
-                          className="w-14 text-center px-2 py-1 border border-[#E2E8F0] rounded-md font-bold text-xs"
+                          className="w-14 text-center px-2 py-1 border border-[#E2E8F0] rounded-[6px] font-bold text-xs"
                         />
-                        <span className="font-extrabold text-[#2C3E50] w-16 text-right">
-                          ${(item.precio * item.cantidad).toFixed(2)}
+                        <span className="font-bold text-[#2C3E50] w-20 text-right tabular-nums">
+                          {formatMoney(item.precio * item.cantidad)}
                         </span>
                         {editingVentaModal.items.length > 1 && (
                           <button
@@ -8658,7 +8580,7 @@ export default function AdminDashboard({
                               const updatedItems = editingVentaModal.items.filter((_, i) => i !== idx);
                               setEditingVentaModal(prev => ({ ...prev, items: updatedItems }));
                             }}
-                            className="text-red-500 hover:text-red-700 text-xs font-bold px-1.5 py-0.5 rounded-md hover:bg-red-50 cursor-pointer"
+                            className="text-red-500 hover:text-red-700 text-xs font-bold px-1.5 py-0.5 rounded-[6px] hover:bg-red-50 cursor-pointer"
                             title="Eliminar ítem"
                           >
                             X
@@ -8674,11 +8596,11 @@ export default function AdminDashboard({
                   <select
                     value={editingVentaModal.selectedProdIdToAdd}
                     onChange={(e) => setEditingVentaModal(prev => ({ ...prev, selectedProdIdToAdd: e.target.value }))}
-                    className="flex-1 text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg bg-white"
+                    className="flex-1 text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-[6px] bg-white"
                   >
                     <option value="">-- Agregar producto del catálogo --</option>
                     {productosCatalogo.map(p => (
-                      <option key={p.id} value={p.id}>{p.nombre} (${p.precio.toFixed(2)})</option>
+                      <option key={p.id} value={p.id}>{p.nombre} ({formatMoney(p.precio)})</option>
                     ))}
                   </select>
                   <button
@@ -8710,7 +8632,7 @@ export default function AdminDashboard({
                         }));
                       }
                     }}
-                    className="px-3 py-1.5 bg-[#4B9CD3] hover:bg-[#3A82B4] text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shrink-0"
+                    className="px-3 py-1.5 bg-[#4B9CD3] hover:bg-[#3A82B4] text-white font-semibold text-xs rounded-[6px] transition-colors cursor-pointer shrink-0"
                   >
                     Agregar Ítem
                   </button>
@@ -8721,12 +8643,12 @@ export default function AdminDashboard({
               {(() => {
                 const totalCalculado = editingVentaModal.items.reduce((sum, item) => sum + (item.precio * item.cantidad), 0);
                 return (
-                  <div className="p-3 bg-[#EBF5FB] border border-[#AED6F1] rounded-xl flex items-center justify-between text-xs">
-                    <span className="font-extrabold uppercase text-slate-600 text-[11px]">
-                      Monto Total Recalculado
+                  <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600 text-xs">
+                      Monto total recalculado
                     </span>
-                    <span className="text-base font-black text-[#4B9CD3]">
-                      ${totalCalculado.toFixed(2)}
+                    <span className="text-base font-bold text-[#2C3E50] tabular-nums">
+                      {formatMoney(totalCalculado)}
                     </span>
                   </div>
                 );
@@ -8805,10 +8727,10 @@ export default function AdminDashboard({
             </div>
 
             {/* Resumen de la Venta a Anular */}
-            <div className="p-3 bg-red-50/50 border border-red-200 rounded-xl space-y-1 text-xs">
+            <div className="p-3 bg-red-50/50 border border-red-200 rounded-[8px] space-y-1 text-xs">
               <div className="flex justify-between font-bold text-slate-700">
                 <span>Vendedor: {annullingVentaModal.venta.vendedor_nombre}</span>
-                <span>${annullingVentaModal.venta.total.toFixed(2)}</span>
+                <span className="tabular-nums">{formatMoney(annullingVentaModal.venta.total)}</span>
               </div>
               <div className="flex justify-between text-[11px] text-slate-500">
                 <span>Fecha: {annullingVentaModal.venta.fecha} {annullingVentaModal.venta.hora}</span>
@@ -9369,15 +9291,14 @@ export default function AdminDashboard({
                       })}
                     </div>
                   ) : (
-                    <div className="bg-white border border-dashed border-[#AED6F1] rounded-xl p-6 text-center space-y-1.5">
-                      <ShoppingBag className="w-7 h-7 text-[#4B9CD3]/60 mx-auto" />
-                      <p className="text-xs font-bold text-[#2C3E50]">
+                    <div className="py-4 space-y-1">
+                      <p className="text-[14px] text-slate-500">
                         {qHist
                           ? 'No hay compras que coincidan con tu búsqueda.'
-                          : 'No se encontraron facturas detalladas asociadas en el historial de ventas POS.'}
+                          : 'No hay facturas detalladas asociadas en el historial de ventas.'}
                       </p>
                       {!qHist && totalPerfil > 0 && (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs text-slate-500">
                           Este cliente registra <strong>{cli.total_compras_count} compras</strong> por un total acumulado de <strong>{formatMoney(totalPerfil)}</strong> en su perfil de fidelización.
                         </p>
                       )}

@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Usuario, Venta, TarjetaRegalo, InsumoInventario, Cliente, FichajeRecord, RankingWeights, DEFAULT_RANKING_WEIGHTS, UpsellRule, DEFAULT_UPSELL_RULES, Tarea, TaskStatus, ProductoPromocion, TurnoSemanal, Anuncio, Producto, Gasto } from '../types';
+import { getColombiaDateString } from '../utils/dateColombia';
 
 // Detect Supabase credentials from Env Vars or LocalStorage
 export function getSupabaseCredentials(): { url: string; key: string } {
@@ -764,7 +765,7 @@ export async function auditSupabaseDatabase(): Promise<DatabaseAuditSummary> {
   }
 
   const REQUIRED_SCHEMAS: Record<string, string[]> = {
-    profiles: ['id', 'full_name', 'email', 'pin', 'role', 'daily_goal', 'created_at'],
+    profiles: ['id', 'full_name', 'email', 'role', 'daily_goal', 'created_at'],
     customers: ['id', 'phone', 'full_name', 'total_visits', 'created_at'],
     sales: ['id', 'staff_id', 'customer_phone', 'total_amount', 'payment_method', 'items', 'created_at'],
     inventory: ['id', 'item_name', 'current_stock', 'min_stock', 'updated_at'],
@@ -798,9 +799,10 @@ export async function auditSupabaseDatabase(): Promise<DatabaseAuditSummary> {
       const rowCount = count || 0;
 
       // 2. Traer un registro muestra para verificar las columnas presentes
+      const sampleColumns = tableName === 'profiles' ? PROFILES_SAFE_COLUMNS : '*';
       const { data: sampleData, error: sampleErr } = await client
         .from(tableName)
-        .select('*')
+        .select(sampleColumns)
         .limit(1);
 
       let presentKeys = new Set<string>();
@@ -915,52 +917,39 @@ export async function auditSupabaseDatabase(): Promise<DatabaseAuditSummary> {
 // ------------------------------------------------------------------
 // PROFILES / USERS QUERIES
 // ------------------------------------------------------------------
+const PROFILES_SAFE_COLUMNS =
+  'id, full_name, nombre, email, role, rol, daily_goal, meta_tareas_diarias, area_preferida, foto_avatar, insignia_actual, telefono, created_at, tareas_completadas_hoy, total_tareas_asignadas';
+
 export async function fetchPublicStaffListFromSupabase(): Promise<Usuario[] | null> {
   const client = getSupabaseClient();
   if (!client) return null;
 
   try {
-    const { data: rpcData, error: rpcError } = await client.rpc('list_public_staff_names');
-    if (!rpcError && Array.isArray(rpcData)) {
-      return rpcData.map((p: any) => ({
-        id: String(p.id),
-        nombre: p.nombre || p.full_name || 'Colaborador',
-        email: '',
-        pin: '',
-        rol: (String(p.rol || p.role || '').toLowerCase() === 'admin' || String(p.rol || p.role || '').toLowerCase() === 'administrador') ? 'admin' : 'empleado',
-        meta_tareas_diarias: 6,
-        area_preferida: p.area_preferida || undefined
-      })) as Usuario[];
-    }
-
-    const isMissingRpc =
-      rpcError &&
-      (rpcError.code === '42883' ||
-        rpcError.code === 'PGRST202' ||
-        /could not find the function|does not exist/i.test(rpcError.message || ''));
-
-    if (!isMissingRpc && rpcError) {
-      console.warn('Supabase list_public_staff_names RPC warning:', rpcError.message);
+    const { data: rpcData, error: rpcError } = await client.rpc('list_login_users');
+    if (rpcError) {
+      console.warn('Supabase list_login_users RPC warning:', rpcError.message);
       return null;
     }
 
-    // Fallback para proyectos previos a la migración RPC
-    const { data, error } = await client
-      .from('profiles')
-      .select('id, full_name, nombre, role, rol, area_preferida');
-    if (error || !data) return null;
+    if (!Array.isArray(rpcData)) return [];
 
-    return data.map((p: any) => ({
+    return rpcData.map((p: any) => ({
       id: String(p.id),
-      nombre: p.full_name || p.nombre || 'Colaborador',
+      nombre: p.nombre || p.full_name || 'Colaborador',
       email: '',
       pin: '',
-      rol: (String(p.role || p.rol || '').toLowerCase() === 'admin' || String(p.role || p.rol || '').toLowerCase() === 'administrador') ? 'admin' : 'empleado',
-      meta_tareas_diarias: 6,
-      area_preferida: p.area_preferida || undefined
+      rol:
+        String(p.rol || p.role || '').toLowerCase() === 'admin' ||
+        String(p.rol || p.role || '').toLowerCase() === 'administrador'
+          ? 'admin'
+          : 'empleado',
+      meta_tareas_diarias: Number(p.meta_tareas_diarias ?? p.daily_goal ?? 6),
+      area_preferida: p.area_preferida || undefined,
+      foto_avatar: p.foto_avatar || undefined,
+      insignia_actual: p.insignia_actual || undefined
     })) as Usuario[];
   } catch (err) {
-    console.warn('Excepción al consultar lista pública de colaboradores:', err);
+    console.warn('Excepción al consultar list_login_users:', err);
     return null;
   }
 }
@@ -968,7 +957,9 @@ export async function fetchPublicStaffListFromSupabase(): Promise<Usuario[] | nu
 export async function fetchProfilesFromSupabase(): Promise<Usuario[] | null> {
   const client = getSupabaseClient();
   if (!client) return null;
-  const { data, error } = await client.from('profiles').select('*');
+  const { data, error } = await client
+    .from('profiles')
+    .select(PROFILES_SAFE_COLUMNS);
   if (error) {
     const isPermErr =
       error.code === '42501' ||
@@ -1002,9 +993,8 @@ export async function fetchProfilesFromSupabase(): Promise<Usuario[] | null> {
     id: p.id,
     nombre: p.full_name || p.nombre || 'Usuario',
     email: p.email || '',
-    pin: p.pin || '',
+    pin: '',
     rol: (p.role === 'staff' ? 'empleado' : (p.role || p.rol || 'empleado')),
-    clave_maestra: p.clave_maestra,
     meta_tareas_diarias: p.daily_goal ?? p.meta_tareas_diarias ?? 6,
     area_preferida: p.area_preferida,
     foto_avatar: p.foto_avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
@@ -1013,17 +1003,16 @@ export async function fetchProfilesFromSupabase(): Promise<Usuario[] | null> {
   })) as Usuario[];
 }
 
-export async function upsertProfileInSupabase(user: Usuario): Promise<{ success: boolean; error?: string }> {
+export async function upsertProfileInSupabase(user: Usuario): Promise<{ success: boolean; id?: string; error?: string }> {
   const client = getSupabaseClient();
   const userId = user.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? `usr-${crypto.randomUUID()}` : `usr-${Date.now()}`);
   const nombreColaborador = user.nombre || 'Colaborador';
-  const pinCuatroDigitos = user.pin || '';
   const rolSeleccionado = user.rol === 'empleado' ? 'staff' : (user.rol || 'staff');
   const emailOpcional = user.email && user.email.trim() ? user.email.trim() : `${userId}@coccolefit.local`;
   const metaDiaria = Number(user.meta_tareas_diarias) || 0;
 
   if (!client) {
-    return { success: true };
+    return { success: true, id: userId };
   }
 
   try {
@@ -1037,17 +1026,16 @@ export async function upsertProfileInSupabase(user: Usuario): Promise<{ success:
       }
     }
 
-    const fullPayload = {
+    // Nunca guardar la columna pin al insertar/actualizar perfiles; el PIN se asigna vía RPC update_user_pin
+    const fullPayload: Record<string, any> = {
       id: resolvedId,
       full_name: nombreColaborador,
       nombre: nombreColaborador,
-      pin: pinCuatroDigitos,
       role: rolSeleccionado,
       rol: user.rol || 'empleado',
       email: emailOpcional,
       daily_goal: metaDiaria,
       meta_tareas_diarias: metaDiaria,
-      clave_maestra: user.clave_maestra || null,
       area_preferida: user.area_preferida || null,
       foto_avatar: user.foto_avatar || null,
       insignia_actual: user.insignia_actual || null,
@@ -1058,12 +1046,11 @@ export async function upsertProfileInSupabase(user: Usuario): Promise<{ success:
 
     if (error) {
       console.error('Error al guardar perfil (fullPayload):', error);
-      // Fallback: try minimal payload with explicit primary columns
+      // Fallback: try minimal payload with explicit primary columns (sin columna pin)
       const minimalPayload = {
         id: resolvedId,
         full_name: nombreColaborador,
         nombre: nombreColaborador,
-        pin: pinCuatroDigitos,
         role: rolSeleccionado,
         email: emailOpcional,
         daily_goal: metaDiaria
@@ -1075,7 +1062,7 @@ export async function upsertProfileInSupabase(user: Usuario): Promise<{ success:
       }
     }
 
-    return { success: true };
+    return { success: true, id: resolvedId };
   } catch (err: any) {
     console.error('Error al guardar perfil:', err);
     return { success: false, error: err?.message || String(err) };
@@ -1096,47 +1083,32 @@ export async function actualizarPinEnSupabase(
     return false;
   }
 
-  // 1. Ruta segura prioritaria: RPC SECURITY DEFINER update_user_pin (hash bcrypt en BD)
-  if (adminPinLimpio) {
-    try {
-      const { data: rpcData, error: rpcError } = await client.rpc('update_user_pin', {
-        p_target_user_id: String(userId).trim(),
-        p_new_pin: pinFormateado,
-        p_admin_pin: adminPinLimpio
-      });
-
-      if (!rpcError) {
-        return rpcData?.success !== false;
-      }
-
-      const isMissingRpc =
-        rpcError.code === '42883' ||
-        rpcError.code === 'PGRST202' ||
-        /could not find the function|does not exist/i.test(rpcError.message || '');
-
-      if (!isMissingRpc) {
-        console.warn('RPC update_user_pin rechazado:', rpcError.message);
-        return false;
-      }
-    } catch (err) {
-      console.warn('Excepción en RPC update_user_pin:', err);
-      return false;
-    }
-  }
-
-  // 2. Fallback para sesiones autenticadas con permisos directos o esquemas previos
-  const { error } = await client
-    .from('profiles')
-    .update({ pin: pinFormateado })
-    .eq('id', userId)
-    .select();
-
-  if (error) {
-    console.warn('Error devuelto por Supabase al guardar PIN:', error.message);
+  if (!adminPinLimpio) {
+    console.warn('Se requiere el PIN del administrador para actualizar el PIN vía update_user_pin.');
     return false;
   }
 
-  return true;
+  try {
+    const { data: rpcData, error: rpcError } = await client.rpc('update_user_pin', {
+      p_target_user_id: String(userId).trim(),
+      p_new_pin: pinFormateado,
+      p_admin_pin: adminPinLimpio
+    });
+
+    if (rpcError) {
+      console.warn('RPC update_user_pin rechazado:', rpcError.message);
+      return false;
+    }
+
+    if (rpcData === false) return false;
+    if (typeof rpcData === 'object' && rpcData !== null && 'success' in rpcData) {
+      return (rpcData as any).success !== false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('Excepción en RPC update_user_pin:', err);
+    return false;
+  }
 }
 
 export async function resetPinWithMasterKeyInSupabase(
@@ -1184,68 +1156,13 @@ export async function resetPinWithMasterKeyInSupabase(
 export async function updatePinInSupabase(
   userId: string,
   nuevoPin: string | number,
-  userName?: string
+  adminPin?: string | number
 ): Promise<{ success: boolean; data?: any; error?: string }> {
-  const pinLimpio = String(nuevoPin || '').trim();
-  const nombreUsuario = String(userName || '').trim();
-
-  // Logs de Diagnóstico en consola antes de la petición
-  console.log('Diagnóstico UPDATE PIN Supabase:', {
-    usuarioId: userId,
-    nombreUsuario: nombreUsuario,
-    pinLimpio: pinLimpio
-  });
-
-  const client = getSupabaseClient();
-  if (!client) {
-    console.error('Error al actualizar en Supabase: No hay cliente configurado');
-    return { success: false, error: 'No se pudo conectar con la base de datos de Supabase.' };
+  const ok = await actualizarPinEnSupabase(userId, nuevoPin, adminPin);
+  if (!ok) {
+    return { success: false, error: 'No se pudo actualizar el PIN en el servidor. Verifica tu PIN de administrador.' };
   }
-
-  try {
-    const filterCondition = nombreUsuario
-      ? `id.eq.${userId},full_name.eq.${nombreUsuario},nombre.eq.${nombreUsuario}`
-      : `id.eq.${userId}`;
-
-    let { data, error } = await client
-      .from('profiles')
-      .update({ pin: pinLimpio })
-      .or(filterCondition)
-      .select();
-
-    // Fallback: Si no afectó ninguna fila (0 filas retornadas), forzar upsert para asegurar la fila
-    if (!error && (!data || data.length === 0)) {
-      console.warn('Ninguna fila coincidió con .or(), intentando upsert en profiles...');
-      const { data: upsertData, error: upsertErr } = await client
-        .from('profiles')
-        .upsert({
-          id: userId,
-          pin: pinLimpio,
-          full_name: nombreUsuario || 'Colaborador',
-          nombre: nombreUsuario || 'Colaborador',
-          role: 'staff'
-        })
-        .select();
-
-      if (!upsertErr) {
-        data = upsertData;
-        error = null;
-      } else {
-        error = upsertErr;
-      }
-    }
-
-    if (error) {
-      console.error('Error devuelto por Supabase al guardar PIN:', error.message);
-      return { success: false, error: error.message || 'No se pudo actualizar la contraseña en el servidor. Intenta de nuevo.' };
-    }
-
-    console.log('PIN actualizado exitosamente en la base de datos remota:', data);
-    return { success: true, data };
-  } catch (err: any) {
-    console.error('Excepción al actualizar PIN en Supabase:', err);
-    return { success: false, error: err?.message || 'No se pudo actualizar la contraseña en el servidor. Intenta de nuevo.' };
-  }
+  return { success: true };
 }
 
 export interface PinValidationResult {
@@ -1256,9 +1173,65 @@ export interface PinValidationResult {
   isPermissionError?: boolean;
 }
 
-export async function validatePinInSupabase(pinToTest: string, empId?: string): Promise<PinValidationResult> {
-  const pinLimpio = String(pinToTest || '').trim();
-  const empIdLimpio = empId ? String(empId).trim() : undefined;
+export async function ensureSupabaseAnonymousSession(
+  clientOverride?: SupabaseClient | null
+): Promise<{ ok: boolean; error?: string }> {
+  const client = clientOverride ?? getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return {
+      ok: false,
+      error: 'Error de configuración: No se encontraron las claves de conexión a Supabase'
+    };
+  }
+
+  try {
+    const { data: sessionData, error: sessionErr } = await client.auth.getSession();
+    if (sessionErr) {
+      console.warn('Error al consultar sesión actual de Supabase:', sessionErr.message);
+    }
+    if (sessionData?.session) {
+      return { ok: true };
+    }
+
+    const { error: anonError } = await client.auth.signInAnonymously();
+    if (anonError) {
+      console.warn('Error en supabase.auth.signInAnonymously():', anonError.message);
+      return {
+        ok: false,
+        error: anonError.message || 'No se pudo iniciar la sesión en Supabase.'
+      };
+    }
+
+    return { ok: true };
+  } catch (err: any) {
+    console.error('Excepción en ensureSupabaseAnonymousSession:', err);
+    return {
+      ok: false,
+      error: err?.message || 'Error al iniciar sesión en Supabase.'
+    };
+  }
+}
+
+export async function endSupabaseStaffSession(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  try {
+    await client.rpc('end_employee_session');
+  } catch (err) {
+    console.warn('Error en RPC end_employee_session:', err);
+  }
+
+  try {
+    await client.auth.signOut();
+  } catch (err) {
+    console.warn('Error en supabase.auth.signOut():', err);
+  }
+}
+
+export async function validatePinInSupabase(pinToTest: string, empId?: string | null): Promise<PinValidationResult> {
+  const pinLimpio = String(pinToTest ?? '').trim();
+  const userIdParam = empId && String(empId).trim() ? String(empId).trim() : null;
 
   const client = getSupabaseClient();
   if (!client || !isSupabaseConfigured()) {
@@ -1271,185 +1244,150 @@ export async function validatePinInSupabase(pinToTest: string, empId?: string): 
   }
 
   try {
-    // 1. Ruta segura prioritaria: RPC SECURITY DEFINER verify_user_pin (pgcrypto bcrypt, sin acceso directo a profiles)
-    const { data: rpcData, error: rpcError } = await client.rpc('verify_user_pin', {
-      p_pin: pinLimpio,
-      p_user_id: empIdLimpio || null
-    });
-
-    if (!rpcError) {
-      const rows = Array.isArray(rpcData) ? rpcData : (rpcData ? [rpcData] : []);
-      if (rows.length > 0) {
-        const p: any = rows[0];
-        const mappedUser: Usuario = {
-          id: String(p.id),
-          nombre: p.nombre || p.full_name || 'Colaborador',
-          email: '',
-          pin: '',
-          rol: (String(p.rol || p.role || '').toLowerCase() === 'admin' || String(p.rol || p.role || '').toLowerCase() === 'administrador') ? 'admin' : 'empleado',
-          meta_tareas_diarias: Number(p.meta_tareas_diarias ?? p.daily_goal ?? 6),
-          area_preferida: p.area_preferida || undefined,
-          foto_avatar: p.foto_avatar || undefined,
-          insignia_actual: p.insignia_actual || undefined
-        };
-        return { user: mappedUser, success: true, isConnectionError: false };
-      }
-
+    const sessionReady = await ensureSupabaseAnonymousSession(client);
+    if (!sessionReady.ok) {
       return {
         user: null,
         success: false,
-        error: empIdLimpio ? 'PIN incorrecto para el colaborador seleccionado.' : 'PIN no encontrado',
-        isConnectionError: false
-      };
-    }
-
-    const isMissingRpc =
-      rpcError.code === '42883' ||
-      rpcError.code === 'PGRST202' ||
-      /could not find the function|does not exist/i.test(rpcError.message || '');
-
-    if (!isMissingRpc) {
-      console.warn(`Error en RPC verify_user_pin [${rpcError.code || 'UNKNOWN'}]:`, rpcError.message);
-      return {
-        user: null,
-        success: false,
-        error: 'Error de conexión al validar PIN en el servidor.',
+        error: sessionReady.error || 'No se pudo iniciar sesión en Supabase.',
         isConnectionError: true
       };
     }
 
-    // 2. Fallback únicamente para bases de datos sin la migración RPC verify_user_pin
-    let query = client.from('profiles').select('*');
-    if (empIdLimpio) {
-      query = query.eq('id', empIdLimpio);
-    } else {
-      query = query.eq('pin', pinLimpio);
-    }
-
-    const { data, error } = await query;
+    const { data, error } = await client.rpc('start_employee_session', {
+      p_pin: String(pinLimpio),
+      p_user_id: userIdParam ?? null
+    });
 
     if (error) {
-      const isPermErr =
-        error.code === '42501' ||
-        /permission denied|row-level security/i.test(error.message || '');
+      const errorParts = [
+        error.message ? error.message : null,
+        error.hint ? `Hint: ${error.hint}` : null
+      ].filter(Boolean);
+      const errorDisplay = errorParts.length > 0 ? errorParts.join(' | ') : 'Error desconocido al iniciar sesión.';
 
-      if (isPermErr) {
-        console.warn(
-          `Permiso denegado en tabla 'profiles' de Supabase [42501] y RPC verify_user_pin no encontrada.`
-        );
-        return {
-          user: null,
-          success: false,
-          error: 'Permiso denegado en la tabla profiles de Supabase (42501). Ejecuta la migración RPC verify_user_pin.',
-          isConnectionError: false,
-          isPermissionError: true
-        };
-      }
-
-      console.warn(`Error al consultar la tabla 'profiles' en Supabase [Código ${error.code || 'UNKNOWN'}]:`, error.message);
+      console.warn(`Error en RPC start_employee_session [${error.code || 'UNKNOWN'}]:`, error.message, error.hint || '');
       return {
         user: null,
         success: false,
-        error: 'Error de red/conexión al validar PIN',
+        error: errorDisplay,
         isConnectionError: true
       };
     }
 
-    if (!data || data.length === 0) {
-      // Si la búsqueda por eq('pin', pinLimpio) no dio resultados, intentamos traer perfiles para comparar String(p.pin).trim()
-      if (!empIdLimpio) {
-        const { data: allProfiles, error: allErr } = await client.from('profiles').select('*');
-        if (allErr) {
-          const isPermErr =
-            allErr.code === '42501' ||
-            /permission denied|row-level security/i.test(allErr.message || '');
-          console.warn('Error de consulta fallback a tabla profiles:', allErr.message);
-          return {
-            user: null,
-            success: false,
-            error: isPermErr
-              ? 'Permiso denegado en la tabla profiles de Supabase (42501).'
-              : 'Error de red/conexión al validar PIN',
-            isConnectionError: !isPermErr,
-            isPermissionError: isPermErr
-          };
-        }
-
-        if (allProfiles && allProfiles.length > 0) {
-          const matched = allProfiles.find((p: any) => String(p.pin ?? '').trim() === pinLimpio);
-          if (matched) {
-            const mappedUser: Usuario = {
-              id: matched.id,
-              nombre: matched.full_name || matched.nombre || 'Usuario',
-              email: matched.email || '',
-              pin: String(matched.pin ?? '').trim(),
-              rol: (matched.role === 'staff' ? 'empleado' : (matched.role || matched.rol || 'empleado')),
-              clave_maestra: matched.clave_maestra,
-              meta_tareas_diarias: matched.daily_goal ?? matched.meta_tareas_diarias ?? 6,
-              area_preferida: matched.area_preferida,
-              foto_avatar: matched.foto_avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
-              insignia_actual: matched.insignia_actual,
-              telefono: matched.telefono
-            };
-            return { user: mappedUser, success: true, isConnectionError: false };
-          }
-        }
-      }
-
-      console.warn(`Validación de PIN fallida: No se encontraron registros coincidentes en Supabase para PIN='${pinLimpio}' ${empIdLimpio ? `e ID='${empIdLimpio}'` : ''}.`);
-      return {
-        user: null,
-        success: false,
-        error: 'PIN no encontrado',
-        isConnectionError: false
+    const rows = Array.isArray(data) ? data : (data ? [data] : []);
+    if (rows.length > 0) {
+      const p: any = rows[0];
+      const rawRol = String(p.rol || p.role || '').trim().toLowerCase();
+      const mappedUser: Usuario = {
+        id: String(p.id),
+        nombre: p.nombre || p.full_name || 'Colaborador',
+        email: '',
+        pin: '',
+        rol: rawRol === 'admin' || rawRol === 'administrador' ? 'admin' : 'empleado',
+        area_preferida: p.area_preferida || undefined,
+        foto_avatar: p.foto_avatar || undefined,
+        insignia_actual: p.insignia_actual || undefined,
+        meta_tareas_diarias: Number(p.meta_tareas_diarias ?? p.daily_goal ?? 6)
       };
+      return { user: mappedUser, success: true, isConnectionError: false };
     }
-
-    // Normalizar la comparación del PIN convirtiendo tanto el valor buscado como los valores de la DB a string limpio
-    const matchedProfile = data.find((p: any) => {
-      const dbPin = String(p.pin ?? '').trim();
-      if (empIdLimpio) {
-        return dbPin === pinLimpio || (!dbPin && pinLimpio === '1234');
-      }
-      return dbPin === pinLimpio;
-    });
-
-    if (!matchedProfile) {
-      console.warn(`Validación de PIN fallida en Supabase: El PIN ingresado '${pinLimpio}' no coincide con el registrado '${String(data[0]?.pin ?? '').trim()}' para el colaborador seleccionado.`);
-      return {
-        user: null,
-        success: false,
-        error: 'PIN incorrecto para el colaborador seleccionado.',
-        isConnectionError: false
-      };
-    }
-
-    const p = matchedProfile;
-    const mappedUser: Usuario = {
-      id: p.id,
-      nombre: p.full_name || p.nombre || 'Usuario',
-      email: p.email || '',
-      pin: String(p.pin ?? '').trim(),
-      rol: (p.role === 'staff' ? 'empleado' : (p.role || p.rol || 'empleado')),
-      clave_maestra: p.clave_maestra,
-      meta_tareas_diarias: p.daily_goal ?? p.meta_tareas_diarias ?? 6,
-      area_preferida: p.area_preferida,
-      foto_avatar: p.foto_avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=250&q=80',
-      insignia_actual: p.insignia_actual,
-      telefono: p.telefono
-    };
 
     return {
-      user: mappedUser,
-      success: true,
+      user: null,
+      success: false,
+      error: 'PIN incorrecto',
       isConnectionError: false
     };
   } catch (err: any) {
+    const errorParts = [
+      err?.message ? err.message : null,
+      err?.hint ? `Hint: ${err.hint}` : null
+    ].filter(Boolean);
     console.error('Excepción durante la validación de PIN en Supabase:', err?.message || err, err);
     return {
       user: null,
       success: false,
-      error: 'Error de conexión con la base de datos. Verifica la configuración.',
+      error: errorParts.length > 0 ? errorParts.join(' | ') : 'Error de conexión con la base de datos.',
+      isConnectionError: true
+    };
+  }
+}
+
+export async function validateAdminLoginInSupabase(
+  email: string,
+  clave: string
+): Promise<PinValidationResult> {
+  const cleanEmail = String(email ?? '').trim();
+  const cleanClave = String(clave ?? '').trim();
+
+  const client = getSupabaseClient();
+  if (!client || !isSupabaseConfigured()) {
+    return {
+      user: null,
+      success: false,
+      error: 'Correo o clave incorrectos',
+      isConnectionError: true
+    };
+  }
+
+  try {
+    const sessionReady = await ensureSupabaseAnonymousSession(client);
+    if (!sessionReady.ok) {
+      return {
+        user: null,
+        success: false,
+        error: 'Correo o clave incorrectos',
+        isConnectionError: true
+      };
+    }
+
+    const { data, error } = await client.rpc('start_admin_session', {
+      p_email: cleanEmail,
+      p_clave: cleanClave
+    });
+
+    if (error) {
+      console.warn(`Error en RPC start_admin_session [${error.code || 'UNKNOWN'}]:`, error.message);
+      return {
+        user: null,
+        success: false,
+        error: 'Correo o clave incorrectos',
+        isConnectionError: false
+      };
+    }
+
+    const rows = Array.isArray(data) ? data : (data ? [data] : []);
+    if (rows.length === 0) {
+      return {
+        user: null,
+        success: false,
+        error: 'Correo o clave incorrectos',
+        isConnectionError: false
+      };
+    }
+
+    const p: any = rows[0];
+    const rawRol = String(p.rol || p.role || 'admin').trim().toLowerCase();
+    const mappedUser: Usuario = {
+      id: String(p.id),
+      nombre: p.nombre || p.full_name || 'Administrador',
+      email: p.email || cleanEmail,
+      pin: '',
+      rol: rawRol === 'admin' || rawRol === 'administrador' ? 'admin' : 'empleado',
+      area_preferida: p.area_preferida || undefined,
+      foto_avatar: p.foto_avatar || undefined,
+      insignia_actual: p.insignia_actual || undefined,
+      meta_tareas_diarias: Number(p.meta_tareas_diarias ?? p.daily_goal ?? 6)
+    };
+
+    return { user: mappedUser, success: true, isConnectionError: false };
+  } catch (err: any) {
+    console.error('Excepción durante start_admin_session:', err);
+    return {
+      user: null,
+      success: false,
+      error: 'Correo o clave incorrectos',
       isConnectionError: true
     };
   }
@@ -3003,13 +2941,13 @@ export async function generarLoteTareasPredeterminadasAutonomas(client: any, fec
     try {
       const { data: usersData } = await client
         .from('profiles')
-        .select('id, name, nombre, role, rol')
+        .select('id, full_name, nombre, role, rol')
         .or('role.eq.empleado,rol.eq.empleado');
         
       if (usersData && usersData.length > 0) {
         empleadosList = usersData.map((u: any) => ({
           id: u.id,
-          nombre: u.nombre || u.name || 'Empleado'
+          nombre: u.nombre || u.full_name || 'Empleado'
         }));
       }
     } catch (e) {
@@ -5458,3 +5396,240 @@ export async function deleteGiftCardFromSupabase(idOrCode: string): Promise<bool
     return false;
   }
 }
+
+// ------------------------------------------------------------------
+// CLIENTES PARA ESCRIBIR HOY (mensajes_sugeridos)
+// ------------------------------------------------------------------
+
+export interface MensajeSugerido {
+  id: string;
+  cliente_id: string;
+  cliente_nombre: string;
+  telefono: string;
+  motivo: string;
+  tipo: string;
+  texto: string;
+}
+
+export async function fetchMensajesSugeridosHoyFromSupabase(): Promise<{
+  data: MensajeSugerido[];
+  error: string | null;
+}> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { data: [], error: 'No hay conexión con Supabase.' };
+    }
+
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData?.session) {
+      return { data: [], error: 'SESSION_REQUIRED' };
+    }
+
+    const hoyBogota = getColombiaDateString();
+    const { data, error } = await client
+      .from('mensajes_sugeridos')
+      .select('id, cliente_id, cliente_nombre, telefono, motivo, tipo, texto')
+      .eq('fecha', hoyBogota)
+      .eq('estado', 'pendiente')
+      .order('prioridad', { ascending: true });
+
+    if (error) {
+      if (error.code === '42501') {
+        console.warn('Permiso denegado en mensajes_sugeridos (se requiere iniciar sesión nuevamente):', error.message);
+        return { data: [], error: 'SESSION_REQUIRED' };
+      }
+      console.error('Error al consultar mensajes_sugeridos:', error);
+      return { data: [], error: error.message || 'No se pudieron cargar los mensajes.' };
+    }
+
+    const rows: MensajeSugerido[] = (data || []).map((row: any) => ({
+      id: String(row.id),
+      cliente_id: String(row.cliente_id),
+      cliente_nombre: String(row.cliente_nombre || ''),
+      telefono: String(row.telefono || ''),
+      motivo: String(row.motivo || ''),
+      tipo: String(row.tipo || ''),
+      texto: String(row.texto || ''),
+    }));
+
+    return { data: rows, error: null };
+  } catch (err: any) {
+    console.error('Excepción en fetchMensajesSugeridosHoyFromSupabase:', err);
+    return { data: [], error: err?.message || 'No se pudieron cargar los mensajes.' };
+  }
+}
+
+export async function marcarMensajeSugeridoInSupabase(
+  id: string,
+  estado: 'enviado' | 'descartado'
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'No hay conexión con Supabase.' };
+    }
+
+    const { error } = await client.rpc('marcar_mensaje_sugerido', {
+      p_id: id,
+      p_estado: estado,
+    });
+
+    if (error) {
+      console.error('Error en RPC marcar_mensaje_sugerido:', error);
+      return { success: false, error: error.message || 'No se pudo guardar.' };
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    console.error('Excepción en marcarMensajeSugeridoInSupabase:', err);
+    return { success: false, error: err?.message || 'No se pudo guardar.' };
+  }
+}
+
+export async function marcarNoContactarInSupabase(
+  clienteId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'No hay conexión con Supabase.' };
+    }
+
+    const { error } = await client.rpc('marcar_no_contactar', {
+      p_cliente_id: clienteId,
+    });
+
+    if (error) {
+      console.error('Error en RPC marcar_no_contactar:', error);
+      return { success: false, error: error.message || 'No se pudo guardar.' };
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    console.error('Excepción en marcarNoContactarInSupabase:', err);
+    return { success: false, error: err?.message || 'No se pudo guardar.' };
+  }
+}
+
+// ------------------------------------------------------------------
+// MARKETING (ideas_marketing)
+// ------------------------------------------------------------------
+
+export type IdeaMarketingEstado = 'pendiente' | 'aprobada' | 'publicada' | 'descartada';
+
+export interface IdeaMarketing {
+  id: string;
+  semana: string;
+  tipo: 'video' | 'idea' | string;
+  titulo: string;
+  tendencia: string;
+  fuente: string;
+  gancho: string;
+  guion: string;
+  texto_publicar: string;
+  hashtags: string;
+  video: string | null;
+  estado: IdeaMarketingEstado;
+  nota: string | null;
+  creado_en: string;
+}
+
+export async function fetchIdeasMarketingFromSupabase(): Promise<{
+  data: IdeaMarketing[];
+  error: string | null;
+}> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { data: [], error: 'No hay conexión con Supabase.' };
+    }
+
+    const { data: sessionData } = await client.auth.getSession();
+    if (!sessionData?.session) {
+      return { data: [], error: 'SESSION_REQUIRED' };
+    }
+
+    const { data, error } = await client
+      .from('ideas_marketing')
+      .select('id, semana, tipo, titulo, tendencia, fuente, gancho, guion, texto_publicar, hashtags, video, estado, nota, creado_en')
+      .order('semana', { ascending: false })
+      .order('creado_en', { ascending: false });
+
+    if (error) {
+      if (error.code === '42501') {
+        console.warn('Permiso denegado en ideas_marketing (se requiere iniciar sesión nuevamente):', error.message);
+        return { data: [], error: 'SESSION_REQUIRED' };
+      }
+      console.error('Error al consultar ideas_marketing:', error);
+      return { data: [], error: error.message || 'No se pudieron cargar las ideas de marketing.' };
+    }
+
+    const rows: IdeaMarketing[] = (data || []).map((row: any) => {
+      const rawEstado = String(row.estado || 'pendiente').trim().toLowerCase();
+      const estado: IdeaMarketingEstado =
+        rawEstado === 'aprobada' || rawEstado === 'publicada' || rawEstado === 'descartada'
+          ? rawEstado
+          : 'pendiente';
+
+      const hashtagsStr = Array.isArray(row.hashtags)
+        ? row.hashtags.filter(Boolean).join(' ')
+        : String(row.hashtags || '');
+
+      return {
+        id: String(row.id),
+        semana: row.semana != null ? String(row.semana) : '',
+        tipo: String(row.tipo || 'idea').trim().toLowerCase(),
+        titulo: String(row.titulo || ''),
+        tendencia: String(row.tendencia || ''),
+        fuente: String(row.fuente || ''),
+        gancho: String(row.gancho || ''),
+        guion: String(row.guion || ''),
+        texto_publicar: String(row.texto_publicar || ''),
+        hashtags: hashtagsStr,
+        video: row.video != null && String(row.video).trim() ? String(row.video).trim() : null,
+        estado,
+        nota: row.nota != null && String(row.nota).trim() ? String(row.nota).trim() : null,
+        creado_en: row.creado_en != null ? String(row.creado_en) : '',
+      };
+    });
+
+    return { data: rows, error: null };
+  } catch (err: any) {
+    console.error('Excepción en fetchIdeasMarketingFromSupabase:', err);
+    return { data: [], error: err?.message || 'No se pudieron cargar las ideas de marketing.' };
+  }
+}
+
+export async function marcarIdeaMarketingInSupabase(
+  id: string,
+  estado: 'aprobada' | 'publicada' | 'descartada',
+  nota?: string | null
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'No hay conexión con Supabase.' };
+    }
+
+    const cleanNota = nota && String(nota).trim() ? String(nota).trim() : null;
+
+    const { error } = await client.rpc('marcar_idea_marketing', {
+      p_id: id,
+      p_estado: estado,
+      p_nota: cleanNota,
+    });
+
+    if (error) {
+      console.error('Error en RPC marcar_idea_marketing:', error);
+      return { success: false, error: error.message || 'No se pudo guardar.' };
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    console.error('Excepción en marcarIdeaMarketingInSupabase:', err);
+    return { success: false, error: err?.message || 'No se pudo guardar.' };
+  }
+}
+
+

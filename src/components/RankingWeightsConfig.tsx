@@ -102,70 +102,37 @@ export const RankingWeightsConfig: React.FC<RankingWeightsConfigProps> = ({
   ];
 
   return (
-    <div className="w-full space-y-6">
-      {/* SECCIÓN: PONDERACIÓN DE MÉTRICAS */}
-      <div className="w-full bg-white border border-[#E2E8F0] rounded-xl p-5 shadow-sm space-y-6">
-        <div className="border-b border-slate-100 pb-3">
-          <span className="text-[10px] font-black uppercase text-[#4B9CD3] tracking-widest block mb-1">
-            Configuración Global de Rendimiento
+    <div className="w-full">
+      <div className="w-full bg-white border border-slate-200 rounded-[8px] p-5 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <h3 className="text-base font-semibold text-slate-900">Ponderación del ranking</h3>
+          <span className={`text-xs font-medium ${isValid100 ? 'text-emerald-600' : 'text-red-600'}`}>
+            {isValid100
+              ? 'Suma total: 100%'
+              : `Suma actual: ${totalSum}% (${100 - totalSum > 0 ? `faltan ${100 - totalSum}%` : `sobran ${totalSum - 100}%`})`}
           </span>
-          <h3 className="text-base font-extrabold text-[#2C3E50]">
-            Ponderación de Métricas de Rendimiento & Ranking
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Ajuste la matriz de ponderación porcentual para el cálculo automático de puntuación y ranking de colaboradores.
-          </p>
-        </div>
-
-        {/* Indicador y Banner de Validación de Suma (100%) */}
-        <div>
-          {isValid100 ? (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg flex justify-between items-center text-xs">
-              <span className="font-bold text-emerald-900">
-                Suma de pesos válida: 100%
-              </span>
-              <span className="text-[10px] font-mono font-bold text-emerald-700 uppercase">
-                Configuración Balanceada
-              </span>
-            </div>
-          ) : (
-            <div className="p-3 bg-amber-50 border border-amber-300 rounded-lg flex justify-between items-center text-xs">
-              <span className="font-bold text-amber-900">
-                La suma de los pesos debe ser exactamente igual a 100%. Suma actual: {totalSum}%
-              </span>
-              <span className="text-[10px] font-mono font-bold text-amber-800 uppercase">
-                Ajuste Requerido ({100 - totalSum > 0 ? `Faltan +${100 - totalSum}%` : `Exceso ${100 - totalSum}%`})
-              </span>
-            </div>
-          )}
         </div>
 
         {saveSuccessMessage && (
-          <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs font-bold text-[#2C3E50]">
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-[6px] text-xs font-medium text-emerald-800">
             {saveSuccessMessage}
           </div>
         )}
 
-        {/* Formulario de Criterios con Inputs Numéricos */}
         <form onSubmit={handleSaveWeights} className="space-y-4">
-          <div className="space-y-3">
+          <div className="divide-y divide-slate-200">
             {criteriaList.map((item) => {
               const val = weights[item.key] || 0;
               return (
                 <div
                   key={item.key}
-                  className="p-4 bg-[#FFFDF6]/60 border border-[#E2E8F0] rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4"
+                  className="py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1 flex-1">
-                    <div className="flex items-center justify-between md:justify-start gap-3">
-                      <span className="font-extrabold text-xs text-[#2C3E50]">
-                        {item.label}
-                      </span>
-                      <span className="text-[10px] font-mono font-bold bg-[#EBF5FB] text-[#4B9CD3] px-2 py-0.5 rounded-md">
-                        {val}%
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 font-medium">
+                  <div className="space-y-0.5 flex-1">
+                    <span className="font-medium text-[13px] text-slate-900 block">
+                      {item.label}
+                    </span>
+                    <p className="text-xs text-slate-500">
                       {item.description}
                     </p>
                   </div>
@@ -187,9 +154,9 @@ export const RankingWeightsConfig: React.FC<RankingWeightsConfigProps> = ({
                         max={100}
                         value={val}
                         onChange={(e) => handleChange(item.key, Number(e.target.value))}
-                        className="w-16 text-center font-mono font-bold text-xs px-2.5 py-1.5 border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#4B9CD3] bg-white h-8"
+                        className="w-16 text-center font-semibold text-xs px-2 py-1.5 border border-slate-200 rounded-[6px] focus:outline-hidden focus:border-[#4B9CD3] bg-white h-8 tabular-nums"
                       />
-                      <span className="text-xs font-bold text-slate-500">%</span>
+                      <span className="text-xs text-slate-500">%</span>
                     </div>
                   </div>
                 </div>
@@ -197,22 +164,21 @@ export const RankingWeightsConfig: React.FC<RankingWeightsConfigProps> = ({
             })}
           </div>
 
-          {/* Botones de Acción */}
-          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3">
+          <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-3">
             <button
               type="button"
               onClick={handleReset}
-              className="w-full sm:w-auto px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer text-center"
+              className="w-full sm:w-auto px-4 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-medium text-xs rounded-[6px] transition-colors cursor-pointer text-center"
             >
-              Restablecer Valores Iniciales
+              Restablecer valores
             </button>
 
             <button
               type="submit"
               disabled={!isValid100 || isSaving}
-              className="w-full sm:w-auto px-5 py-2.5 bg-[#4B9CD3] hover:bg-[#3A82B4] disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-xs rounded-xl transition-colors cursor-pointer shadow-2xs text-center"
+              className="w-full sm:w-auto px-5 py-2 bg-[#4B9CD3] hover:bg-[#3A82B4] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs rounded-[6px] transition-colors cursor-pointer text-center"
             >
-              {isSaving ? 'Guardando Configuración...' : 'Guardar Configuración de Ranking'}
+              {isSaving ? 'Guardando...' : 'Guardar ponderación'}
             </button>
           </div>
         </form>
